@@ -1,0 +1,165 @@
+package cn.yuanwang.eye;
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+
+import static cn.yuanwang.eye.Cycle.*;
+
+public class Main extends Activity {
+    Cycle x;
+    TextView count,status,time,primary,other,notice,mode,detail;
+    Dial dial;
+    Update update;
+    Handler handler=new Handler(Looper.getMainLooper());
+    int dark=0xff123f39, green=0xff146c59, muted=0xff50736a;
+    int dp(float n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    TextView label(LinearLayout parent,String s,int size,int color,int h){
+        TextView v=new TextView(this);
+        v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setGravity(Gravity.CENTER);
+        parent.addView(v,-1,dp(h));return v;
+    }
+    void round(TextView v,int color){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(32));v.setBackground(d);
+    }
+    public void onCreate(Bundle b){
+        super.onCreate(b);
+        NotificationChannel channel=new NotificationChannel(Bell.CHANNEL,"远眺提醒",NotificationManager.IMPORTANCE_HIGH);
+        channel.enableVibration(true);
+        getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);scroll.setFitsSystemWindows(true);
+        scroll.setBackgroundColor(0xfff5f8f2);
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(26),dp(18),dp(26),dp(18));
+        scroll.addView(box);
+        label(box,"远 望",24,dark,40).setTypeface(Typeface.DEFAULT_BOLD);
+        count=label(box,"",14,muted,34);
+        int side=Math.min(dp(324),getResources().getDisplayMetrics().widthPixels-dp(52));
+        FrameLayout scene=new FrameLayout(this);
+        box.addView(scene,side,side);
+        dial=new Dial();scene.addView(dial);
+        LinearLayout face=new LinearLayout(this);face.setOrientation(LinearLayout.VERTICAL);
+        face.setGravity(Gravity.CENTER);face.setPadding(0,0,0,side/6);
+        scene.addView(face);
+        status=label(face,"",15,green,32);
+        time=label(face,"",Math.min(58,side/dp(5)),dark,78);
+        time.setTypeface(Typeface.create("sans-serif-medium",0));
+        label(box,"每 20 分钟休息 5 分钟，远眺 6 米外",15,muted,66);
+        primary=label(box,"",18,Color.WHITE,56);round(primary,green);
+        other=label(box,"",16,green,54);
+        mode=label(box,"",16,green,48);round(mode,0xffe2efe6);
+        detail=label(box,"",14,muted,48);
+        label(box,"息屏、通话时暂停 · 计时中重启自动恢复",13,muted,42);
+        mode.setOnClickListener(v->{
+            boolean force=!strict();
+            Bell.prefs(this).edit().putBoolean("strict",force).apply();
+            if(force && !Settings.canDrawOverlays(this)){
+                try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:"+getPackageName())));}
+                catch(ActivityNotFoundException e){Toast.makeText(this,"请在设置中允许远望显示在其他应用上层",1).show();}
+            }
+            x=Bell.read(this);
+            Bell.sync(this,x);
+            paint();
+        });
+        notice=label(box,"",13,muted,52);
+        primary.setOnClickListener(v->{
+            x=Bell.read(this);
+            long now=SystemClock.elapsedRealtime();
+            if(x.state==WORK)x.pause(now);
+            else if(x.state==DUE)x.rest(now);
+            else if(x.state!=REST)x.start(now);
+            save();
+            if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
+        });
+        other.setOnClickListener(v->{
+            x=Bell.read(this);
+            if(x.state==IDLE)x.rest(SystemClock.elapsedRealtime());
+            else if(x.state==DUE)x.start(SystemClock.elapsedRealtime());
+            else {x.state=IDLE;x.held=false;}
+            save();
+        });
+        notice.setOnClickListener(v->{
+            try{
+                if(!notifications())startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
+            }catch(ActivityNotFoundException e){Toast.makeText(this,"请在系统设置中开启权限",0).show();}
+        });
+        update=new Update(this,label(box,"",14,green,50));
+        setContentView(scroll);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
+    }
+    boolean notifications(){
+        NotificationManager n=getSystemService(NotificationManager.class);
+        NotificationChannel channel=n.getNotificationChannel(Bell.CHANNEL);
+        return n.areNotificationsEnabled() && channel!=null && channel.getImportance()!=0;
+    }
+    boolean strict(){return Bell.prefs(this).getBoolean("strict",false)&&Settings.canDrawOverlays(this);}
+    void save(){Bell.save(this,x);Bell.sync(this,x);paint();handler.removeCallbacks(clock);handler.post(clock);}
+    void paint(){
+        int s=x.state;
+        status.setText(new String[]{"准备开始","距离下次远眺","已暂停","该休息了","请看向远方"}[s]);
+        primary.setText(new String[]{"开始护眼","暂停计时","继续计时","开始远眺","休息结束后自动继续"}[s]);
+        primary.setEnabled(s!=REST);
+        other.setText(s==IDLE?"立即远眺 5 分钟":s==DUE?"跳过，开始下一轮":"结束本轮");
+        count.setText("今日已完成  "+Bell.prefs(this).getInt(Bell.today(),0)+"  次远眺");
+        if(x.held)status.setText("自动暂停中");
+        mode.setText(strict()?"强制休息   ·   切换为温和":"温和提醒   ·   切换为强制");
+        detail.setText(strict()?"到时全屏遮挡 5 分钟，随后自动关闭":
+            Bell.prefs(this).getBoolean("strict",false)?"悬浮窗未授权，暂用通知提醒":"到时发通知，5 分钟后自动进入下一轮");
+        notice.setText(notifications()?"已开启通知提醒":"点此开启通知，接收后台提醒");
+        getWindow().getDecorView().setKeepScreenOn(s==REST&&!x.held);
+        refresh();
+    }
+    void refresh(){
+        long ms=x.remaining(SystemClock.elapsedRealtime());
+        time.setText(countdown(ms));
+        dial.fraction=(float)ms/(x.state==REST?BREAK:PERIOD);dial.invalidate();
+    }
+    Runnable clock=new Runnable(){public void run(){
+        Cycle old=x;
+        x=Bell.read(Main.this);
+        if(old.state!=x.state||old.held!=x.held||old.end!=x.end)paint();
+        else refresh();
+        if(x.running())handler.postDelayed(this,500);
+    }};
+    protected void onResume(){
+        super.onResume();
+        x=Bell.read(this);
+        if(x.running()){Bell.save(this,x);Bell.sync(this,x);}
+        paint();handler.removeCallbacks(clock);clock.run();
+        update.resume();
+    }
+    protected void onPause(){handler.removeCallbacks(clock);super.onPause();}
+    class Dial extends View {
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        float fraction;
+        Dial(){super(Main.this);}
+        protected void onDraw(Canvas c){
+            c.scale(getWidth()/320f,getHeight()/320f);
+            Path circle=new Path();circle.addCircle(160,160,142,Path.Direction.CW);
+            c.save();c.clipPath(circle);
+            c.drawColor(0xffe2efe6);
+            p.setStyle(Paint.Style.FILL);p.setColor(0xffffca77);c.drawCircle(215,207,24,p);
+            int[] colors={0xffbad9cc,0xff89bca9,0xff508f7c,0xff286b5f};
+            for(int j=0;j<4;j++){
+                Path hill=new Path();hill.moveTo(0,330);
+                for(int i=0;i<=320;i+=2)hill.lineTo(i,216+j*21+(float)(19*Math.sin(i*.024+j*2)+7*Math.cos(i*.043+j)));
+                hill.lineTo(320,330);hill.close();p.setColor(colors[j]);c.drawPath(hill,p);
+            }
+            c.restore();
+            p.setStrokeWidth(8);p.setStrokeCap(Paint.Cap.ROUND);p.setStyle(Paint.Style.STROKE);
+            p.setColor(0xffd6e6dd);c.drawCircle(160,160,153,p);
+            p.setColor(green);c.drawArc(7,7,313,313,-90,360*fraction,false,p);
+        }
+    }
+}
