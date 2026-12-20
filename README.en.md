@@ -4,7 +4,7 @@
 
 [中文说明](README.md) · Android 8.0 or later · Chinese interface
 
-**After 20 minutes of screen time, take a 5-minute break and look at something about 20 feet (6 metres) away.** Yuanwang counts time only while the screen is on and unlocked. Read for 12 minutes, lock your phone, then read for another 8 minutes and the reminder will appear.
+**Every 20 minutes, take a 5-minute break and look at something about 20 feet (6 metres) away.** Starting with 1.5.1.5, both timers continue in the background and while the screen is off or locked. Read for 12 minutes and lock your phone for 10 minutes, and you will have 3 minutes left in the break when you unlock.
 
 ## Get started
 
@@ -18,7 +18,7 @@
 | 温和提醒 · Gentle (default) | A notification appears without blocking your current app. | Notifications |
 | 强制休息 · Strict | A full-screen countdown covers ordinary apps for 5 minutes. | Display over other apps. Without it, Yuanwang falls back to notifications. |
 
-The timer pauses when the screen turns off, the phone locks or a call is detected. Call detection uses Android audio mode and may miss some voice apps. After a reboot, a previously active timer starts a fresh cycle. A paused or stopped timer stays inactive. If reminders stop, check your device’s auto-start and battery settings.
+Alerts stay silent while locked. On unlock, the timer catches up using elapsed time and counts breaks completed today. Calls pause the timer until they end. Call detection uses Android audio mode and may miss some voice apps. After a reboot, a previously active timer starts a fresh cycle. A paused or stopped timer stays inactive. If reminders stop, check your device’s auto-start and battery settings.
 
 ## Sound and vibration
 

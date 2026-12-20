@@ -8,6 +8,7 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
+import java.util.Calendar;
 import static cn.yuanwang.eye.Cycle.*;
 
 public class Watch extends Service {
@@ -69,20 +70,29 @@ public class Watch extends Service {
         boolean call=audio.getMode()!=AudioManager.MODE_NORMAL;
         int before=x.state;
         boolean wasHeld=x.held;
-        if(x.tick(now,!awake||call)){
+        long oldEnd=x.end;
+        int completed=x.tick(now,call);
+        if(completed>0){
+            Calendar midnight=Calendar.getInstance();
+            long wall=midnight.getTimeInMillis();
+            midnight.set(Calendar.HOUR_OF_DAY,0);
+            midnight.set(Calendar.MINUTE,0);
+            midnight.set(Calendar.SECOND,0);
+            midnight.set(Calendar.MILLISECOND,0);
+            int today=x.completedToday(completed,now,wall-midnight.getTimeInMillis());
             String day=Bell.today();
             SharedPreferences p=Bell.prefs(this);
-            p.edit().putInt(day,p.getInt(day,0)+1).apply();
+            if(today>0)p.edit().putInt(day,p.getInt(day,0)+today).apply();
         }
-        if(before!=x.state||wasHeld!=x.held)Bell.save(this,x);
-        if(x.held)Alarm.stop();
-        else if(x.changedPhase(before))Alarm.play(this,false);
+        if(before!=x.state||wasHeld!=x.held||oldEnd!=x.end)Bell.save(this,x);
+        if(x.held||!awake)Alarm.stop();
+        else if(x.changedPhase(before)&&now-oldEnd<2000)Alarm.play(this,false);
         long ms=x.remaining(now);
         boolean rest=x.state==REST && !x.held;
-        boolean strict=rest && Bell.prefs(this).getBoolean("strict",false) && Settings.canDrawOverlays(this);
+        boolean strict=awake && rest && Bell.prefs(this).getBoolean("strict",false) && Settings.canDrawOverlays(this);
         if(strict && !failed)show(ms);
         else hide();
-        if(rest && cover==null){
+        if(awake && rest && cover==null){
             if(!alerted){
                 nm.notify(1,message(Bell.CHANNEL,"请看向 6 米以外","放松双眼，倒计时结束后自动继续",ms)
                     .setTimeoutAfter(ms).setAutoCancel(true).build());
@@ -90,13 +100,15 @@ public class Watch extends Service {
             }
         }else if(alerted){nm.cancel(1);alerted=false;}
         if(!rest)failed=false;
-        String title=x.held?(call?"通话中 · 已暂停":"息屏或锁屏 · 已暂停"):rest?"正在远眺":"距离下次远眺";
+        String title=x.held?"通话中 · 已暂停":rest?"正在远眺":"距离下次远眺";
         String key=title+x.end;
         if(!key.equals(last)){
             nm.notify(2,message(Bell.TRACK,title,"轻触查看护眼计时",x.held?0:ms).build());
             last=key;
         }
-        if(awake)h.postDelayed(pulse,x.held?1000:Math.max(1,(ms-1)%1000+1));
+        if(awake||Build.VERSION.SDK_INT<31)
+            h.postDelayed(pulse,x.held?1000:Math.max(1,(ms-1)%1000+1));
+        else if(!x.held)h.postDelayed(pulse,ms);
     }
     TextView line(LinearLayout box,String text,int size,int color){
         TextView v=new TextView(this);

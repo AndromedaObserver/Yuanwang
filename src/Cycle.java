@@ -22,14 +22,35 @@ class Cycle {
         else end=now+left;
         held=blocked;
     }
-    boolean tick(long now, boolean blocked){
-        hold(now,blocked);
-        if(held || !running())return false;
-        if(state==DUE || (state==WORK && now>=end)){
-            rest(now);
-            return false;
+    static final long ROUND=PERIOD+BREAK;
+    // Advance from scheduled boundaries even if Android suspended the CPU for hours.
+    int tick(long now, boolean call){
+        if(!running())return 0;
+        if(held)hold(now,call);
+        if(held)return 0;
+        if(state==DUE)rest(now);
+        int completed=0;
+        if(now>=end){
+            long firstFinish=state==REST?end:end+BREAK;
+            if(now<firstFinish){
+                state=REST;
+                end=firstFinish;
+            }else{
+                long elapsed=now-firstFinish;
+                completed=(int)(elapsed/ROUND)+1;
+                long offset=elapsed%ROUND;
+                state=offset<PERIOD?WORK:REST;
+                end=now-offset+(state==WORK?PERIOD:ROUND);
+            }
         }
-        return state==REST && advance(now);
+        hold(now,call);
+        return completed;
+    }
+    int completedToday(int completed,long now,long sinceMidnight){
+        if(completed==0)return 0;
+        long lastFinish=end-(state==WORK?PERIOD:ROUND);
+        long span=sinceMidnight-(now-lastFinish);
+        return span<0?0:Math.min(completed,1+(int)(span/ROUND));
     }
     long end, left;
     void start(long now) {
@@ -38,13 +59,6 @@ class Cycle {
     }
     void pause(long now) { left=Math.max(1,remaining(now)); held=false; state=PAUSED; }
     void rest(long now) { held=false; state=REST; end=now+BREAK; }
-    boolean advance(long now) {
-        if(held||now<end) return false;
-        if(state==WORK) state=DUE;
-        else if(state==REST) start(now);
-        else return false;
-        return true;
-    }
     long remaining(long now) {
         return state==IDLE?PERIOD:(held||state==PAUSED)?left:state==DUE?0:Math.max(0,end-now);
     }
