@@ -1,5 +1,7 @@
 # Yuanwang · 远望
 
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 [中文说明](README.md) · Android 8.0 or later · Chinese interface
 
 **After 20 minutes of screen time, take a 5-minute break and look at something about 20 feet (6 metres) away.** Yuanwang counts time only while the screen is on and unlocked. Read for 12 minutes, lock your phone, then read for another 8 minutes and the reminder will appear.
@@ -32,3 +34,7 @@ Use Windows PowerShell, JDK 17 with JAVA_HOME set, Android SDK Platform 35 and B
 ~~~
 
 Replace owner/Yuanwang with your release repository. The script runs tests and produces build/Yuanwang.apk. For each update, keep the same signing key, increment versionCode and attach Yuanwang.apk to the latest stable release. Keep the signing key private.
+
+## License
+
+Yuanwang uses the [MIT + NO CLAUDE (MITNC-1.0)](LICENSE) source-available license. You may use, modify, distribute and sell the project under its terms unless you are Anthropic or another party excluded by Section 2. Keep the copyright notice, permission notice and Section 2 exclusions when redistributing the work. Section 2(c) explains how independent users may choose their own tools.

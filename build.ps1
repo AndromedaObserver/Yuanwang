@@ -23,7 +23,7 @@ Invoke-CheckedTool "$b\aapt2.exe" link -I $api --manifest $manifest -o build/bas
 Invoke-CheckedTool javac -encoding UTF-8 --release 8 -cp $api -d build/classes build/Repository.java src/Release.java src/Main.java src/Bell.java src/Watch.java src/Cycle.java src/Update.java src/UpdateJob.java src/ApkProvider.java
 Invoke-CheckedTool jar cf build/classes.jar -C build/classes .
 Invoke-CheckedTool java -cp "$b\lib\d8.jar" com.android.tools.r8.D8 --min-api 26 --lib $api --output build build/classes.jar
-Invoke-CheckedTool jar uf build/base.apk -C build classes.dex
+Invoke-CheckedTool jar uf build/base.apk -C build classes.dex LICENSE
 Invoke-CheckedTool "$b\zipalign.exe" -f 4 build/base.apk build/aligned.apk
 if(!(Test-Path $KeyStore)){throw "Signing key missing"}
 $passArgs=@()

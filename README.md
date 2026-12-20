@@ -1,5 +1,7 @@
 # 远望 · Yuanwang
 
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 [English guide](README.en.md) · Android 8.0 及以上 · 中文界面
 
 **每用手机 20 分钟，休息 5 分钟，抬头看看 6 米以外的物体。** 远望按亮屏且解锁的时间累计。例如，阅读 12 分钟后锁屏，再解锁使用 8 分钟，才会触发一次休息。
@@ -32,3 +34,7 @@ Windows PowerShell，JDK 17（设置 JAVA_HOME），Android SDK Platform 35 和 
 ~~~
 
 将 owner/Yuanwang 换成发布仓库名。构建会运行测试并生成 build/Yuanwang.apk。后续版本需沿用同一签名、使用四段数字版本号（例如 1.5.0.0 → 1.5.0.1）、递增 versionCode，并把 Yuanwang.apk 上传为最新正式版附件。不要提交签名密钥。
+
+## 许可证
+
+远望采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE) 源码可用许可证。除第 2 条列出的 Anthropic 及相关方外，其他人可按条款使用、修改、分发和销售本项目。再分发时请保留版权声明、许可声明和第 2 条的排除条款。独立用户可为自己的用途选择开发工具，具体范围见第 2(c) 条。
