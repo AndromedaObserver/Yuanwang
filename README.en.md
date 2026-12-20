@@ -1,0 +1,34 @@
+# Yuanwang · 远望
+
+[中文说明](README.md) · Android 8.0 or later · Chinese interface
+
+**After 20 minutes of screen time, take a 5-minute break and look at something about 20 feet (6 metres) away.** Yuanwang counts time only while the screen is on and unlocked. Read for 12 minutes, lock your phone, then read for another 8 minutes and the reminder will appear.
+
+## Get started
+
+1. Open **Releases** in this repository and download [**Yuanwang.apk**](https://github.com/AndromedaObserver/Yuanwang/releases/latest/download/Yuanwang.apk) from the latest stable release under **Assets**. Install it over an earlier version to keep your settings.
+2. Allow notifications and tap **开始护眼** (Start). A persistent notification shows the remaining time while the timer runs in the background.
+3. To try a break immediately, tap **立即远眺 5 分钟**. The next cycle starts automatically after the countdown.
+
+| Mode | What happens | Permission |
+| --- | --- | --- |
+| 温和提醒 · Gentle (default) | A notification appears without blocking your current app. | Notifications |
+| 强制休息 · Strict | A full-screen countdown covers ordinary apps for 5 minutes. | Display over other apps. Without it, Yuanwang falls back to notifications. |
+
+The timer pauses when the screen turns off, the phone locks or a call is detected. Call detection uses Android audio mode and may miss some voice apps. After a reboot, a previously active timer starts a fresh cycle. A paused or stopped timer stays inactive. If reminders stop, check your device’s auto-start and battery settings.
+
+## Updates and privacy
+
+Use four numeric components for releases (e.g. 1.5.0.0 → 1.5.0.1). Starting with 1.5.0.0, Yuanwang automatically checks GitHub Releases after first launch, normally once every 24 hours. Background checks require a connection and may be delayed by battery settings. Opening the app catches up on overdue checks. Enable notifications to hear about new versions in the background. Tap **检查更新** to check manually. Each check downloads the latest stable APK. Yuanwang verifies its package name and signing certificate and offers installation only for a higher version code. Android asks you to confirm installation. You may need to allow installs from this app first.
+
+The timer works offline. Timer state and daily counts stay on the device. Update requests reach GitHub and its download infrastructure without sending timer records or call content. No account, ads or analytics SDKs are required.
+
+## Build from source
+
+Use Windows PowerShell, JDK 17 with JAVA_HOME set, Android SDK Platform 35 and Build Tools 35. Put android.jar in .tools/android-35/ and the contents of the Build Tools directory in .tools/android-15/. Supply your own keystore and enter the password when prompted.
+
+~~~powershell
+./build.ps1 -Repository owner/Yuanwang -KeyStore C:\keys\my-release.jks
+~~~
+
+Replace owner/Yuanwang with your release repository. The script runs tests and produces build/Yuanwang.apk. For each update, keep the same signing key, increment versionCode and attach Yuanwang.apk to the latest stable release. Keep the signing key private.
