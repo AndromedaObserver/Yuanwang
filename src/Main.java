@@ -38,7 +38,17 @@ public class Main extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);
         box.setPadding(dp(26),dp(18),dp(26),dp(18));
         scroll.addView(box);
-        label(box,"远 望",24,dark,40).setTypeface(Typeface.DEFAULT_BOLD);
+        FrameLayout header=new FrameLayout(this);
+        box.addView(header,-1,dp(48));
+        TextView title=new TextView(this);
+        title.setText("远 望");title.setTextSize(24);title.setTextColor(dark);
+        title.setTypeface(Typeface.DEFAULT_BOLD);title.setGravity(Gravity.CENTER);
+        header.addView(title,-1,-1);
+        Button settings=new Button(this,null,android.R.attr.borderlessButtonStyle);
+        settings.setText("设置");settings.setTextSize(16);settings.setTextColor(green);
+        settings.setPadding(dp(10),0,dp(10),0);
+        settings.setOnClickListener(v->showSettings());
+        header.addView(settings,new FrameLayout.LayoutParams(-2,-1,Gravity.END));
         TextView installedVersion=label(box,"",14,muted,26);
         count=label(box,"",14,muted,34);
         int side=Math.min(dp(324),getResources().getDisplayMetrics().widthPixels-dp(52));
@@ -59,18 +69,7 @@ public class Main extends Activity {
         sound=label(box,"",15,green,48);round(sound,0xffe2efe6);
         sound.setOnClickListener(v->soundSettings());
         label(box,"息屏、通话时暂停 · 计时中重启自动恢复",13,muted,42);
-        mode.setOnClickListener(v->{
-            boolean force=!strict();
-            Bell.prefs(this).edit().putBoolean("strict",force).apply();
-            if(force && !Settings.canDrawOverlays(this)){
-                try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:"+getPackageName())));}
-                catch(ActivityNotFoundException e){Toast.makeText(this,"请在设置中允许远望显示在其他应用上层",1).show();}
-            }
-            x=Bell.read(this);
-            Bell.sync(this,x);
-            paint();
-        });
+        mode.setOnClickListener(v->setMode(!strict()));
         notice=label(box,"",13,muted,52);
         primary.setOnClickListener(v->{
             x=Bell.read(this);
@@ -89,12 +88,7 @@ public class Main extends Activity {
             else {x.state=IDLE;x.held=false;}
             save();
         });
-        notice.setOnClickListener(v->{
-            try{
-                if(!notifications())startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
-            }catch(ActivityNotFoundException e){Toast.makeText(this,"请在系统设置中开启权限",0).show();}
-        });
+        notice.setOnClickListener(v->notificationSettings());
         update=new Update(this,label(box,"",14,green,50));
         installedVersion.setText(update.installedLabel());
         setContentView(scroll);
@@ -102,6 +96,41 @@ public class Main extends Activity {
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
     TextView sound;
+    void showSettings(){
+        String[] items={"休息模式 · "+(strict()?"强制休息":"温和提醒"),
+            "铃声与振动 · "+soundName(),"通知设置 · "+(notifications()?"已开启":"未开启"),
+            update.ready==null?"检查更新":"安装已下载的 "+update.ready};
+        new AlertDialog.Builder(this).setTitle("设置").setItems(items,(dialog,index)->{
+            switch(index){
+                case 0:
+                    new AlertDialog.Builder(this).setTitle("休息模式")
+                        .setSingleChoiceItems(new String[]{"温和提醒","强制休息"},strict()?1:0,(d,i)->{
+                            d.dismiss();setMode(i==1);
+                        }).setNegativeButton("取消",null).show();
+                    break;
+                case 1:soundSettings();break;
+                case 2:notificationSettings();break;
+                case 3:update.manualUpdate();break;
+            }
+        }).setNegativeButton("关闭",null).show();
+    }
+    void setMode(boolean force){
+        Bell.prefs(this).edit().putBoolean("strict",force).apply();
+        if(force && !Settings.canDrawOverlays(this)){
+            try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:"+getPackageName())));}
+            catch(ActivityNotFoundException e){Toast.makeText(this,"请在设置中允许远望显示在其他应用上层",1).show();}
+        }
+        x=Bell.read(this);
+        Bell.sync(this,x);
+        paint();
+    }
+    void notificationSettings(){
+        try{
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));
+        }catch(ActivityNotFoundException e){Toast.makeText(this,"请在系统设置中管理通知权限",0).show();}
+    }
     String soundName(){
         String tone=Bell.prefs(this).getString("tone","");
         return tone.isEmpty()?"系统闹钟":tone.equals("off")?"静音":"自选铃声";

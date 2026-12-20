@@ -11,6 +11,7 @@
 1. Open **Releases** in this repository and download [**Yuanwang.apk**](https://github.com/AndromedaObserver/Yuanwang/releases/latest/download/Yuanwang.apk) from the latest stable release under **Assets**. Install it over an earlier version to keep your settings.
 2. Allow notifications and tap **开始护眼** (Start). A persistent notification shows the remaining time while the timer runs in the background.
 3. To try a break immediately, tap **立即远眺 5 分钟**. The next cycle starts automatically after the countdown.
+4. Tap **设置** (Settings) in the top right to choose a break mode, adjust sound and vibration, manage system notifications or check for updates.
 
 | Mode | What happens | Permission |
 | --- | --- | --- |

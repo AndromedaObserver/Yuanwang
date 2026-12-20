@@ -27,7 +27,12 @@ final class Update {
         catch(Exception e){throw new IllegalStateException(e);}
         worker.execute(()->UpdateJob.schedule(activity.getApplicationContext()));
         reset();
-        button.setOnClickListener(v->{if(ready!=null)offer();else check(true);});
+        button.setOnClickListener(v->manualUpdate());
+    }
+    void manualUpdate(){
+        if(busy)toast("正在检查更新…");
+        else if(ready!=null)offer();
+        else check(true);
     }
     String installedLabel(){return "当前版本 "+current.versionName;}
     void reset(){button.setText("自动检查已开启 · 检查更新");}
