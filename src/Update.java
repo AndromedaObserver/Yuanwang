@@ -29,7 +29,8 @@ final class Update {
         reset();
         button.setOnClickListener(v->{if(ready!=null)offer();else check(true);});
     }
-    void reset(){button.setText("远望 "+current.versionName+" · 自动检查已开启 · 检查更新");}
+    String installedLabel(){return "当前版本 "+current.versionName;}
+    void reset(){button.setText("自动检查已开启 · 检查更新");}
     void resume(){
 
         if(waiting){
@@ -95,7 +96,7 @@ final class Update {
                         }
                     }else{
                         reset();
-                        if(manual)toast("已是最新版本");
+                        if(manual)toast(installedLabel()+"，已是最新版本");
                     }
                 });
             }catch(Exception e){
@@ -139,7 +140,7 @@ final class Update {
     }
     void offer(){
         new AlertDialog.Builder(a).setTitle("更新到远望 "+ready)
-            .setMessage("新版已下载并通过签名验证。首次更新时，请允许远望安装应用，再按系统提示确认安装。")
+            .setMessage(installedLabel()+"\n待安装版本 "+ready+"\n\n新版已下载并通过签名验证。首次更新时，请允许远望安装应用，再按系统提示确认安装。")
             .setNeutralButton("重新下载",(d,i)->{ready=null;check(true);})
             .setNegativeButton("稍后",null).setPositiveButton("安装更新",(d,i)->install()).show();
     }

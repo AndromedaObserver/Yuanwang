@@ -25,6 +25,8 @@ From 1.5.1.0, both modes play the system alarm tone for five seconds and vibrate
 
 ## Updates and privacy
 
+Starting with 1.5.1.1, **当前版本** under the home screen title always shows the installed version. The installation prompt lists both the installed and downloaded versions. Reopen Yuanwang after installation to confirm the change.
+
 Use four numeric components for releases (e.g. 1.5.0.0 → 1.5.0.1). Starting with 1.5.0.0, Yuanwang automatically checks GitHub Releases after first launch, normally once every 24 hours. Background checks require a connection and may be delayed by battery settings. Opening the app catches up on overdue checks. Enable notifications to hear about new versions in the background. Tap **检查更新** to check manually. Each check downloads the latest stable APK. Yuanwang verifies its package name and signing certificate and offers installation only for a higher version code. Android asks you to confirm installation. You may need to allow installs from this app first.
 
 The timer works offline. Timer state and daily counts stay on the device. Update requests reach GitHub and its download infrastructure without sending timer records or call content. No account, ads or analytics SDKs are required.

@@ -39,6 +39,7 @@ public class Main extends Activity {
         box.setPadding(dp(26),dp(18),dp(26),dp(18));
         scroll.addView(box);
         label(box,"远 望",24,dark,40).setTypeface(Typeface.DEFAULT_BOLD);
+        TextView installedVersion=label(box,"",14,muted,26);
         count=label(box,"",14,muted,34);
         int side=Math.min(dp(324),getResources().getDisplayMetrics().widthPixels-dp(52));
         FrameLayout scene=new FrameLayout(this);
@@ -95,6 +96,7 @@ public class Main extends Activity {
             }catch(ActivityNotFoundException e){Toast.makeText(this,"请在系统设置中开启权限",0).show();}
         });
         update=new Update(this,label(box,"",14,green,50));
+        installedVersion.setText(update.installedLabel());
         setContentView(scroll);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
