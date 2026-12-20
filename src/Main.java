@@ -14,7 +14,7 @@ import static cn.yuanwang.eye.Cycle.*;
 
 public class Main extends Activity {
     Cycle x;
-    TextView count,status,time,primary,other,notice,mode,detail;
+    TextView count,status,time,primary,other;
     Dial dial;
     Update update;
     Handler handler=new Handler(Looper.getMainLooper());
@@ -64,13 +64,6 @@ public class Main extends Activity {
         label(box,"每 20 分钟休息 5 分钟，远眺 6 米外",15,muted,66);
         primary=label(box,"",18,Color.WHITE,56);round(primary,green);
         other=label(box,"",16,green,54);
-        mode=label(box,"",16,green,48);round(mode,0xffe2efe6);
-        detail=label(box,"",14,muted,48);
-        sound=label(box,"",15,green,48);round(sound,0xffe2efe6);
-        sound.setOnClickListener(v->soundSettings());
-        label(box,"息屏、通话时暂停 · 计时中重启自动恢复",13,muted,42);
-        mode.setOnClickListener(v->setMode(!strict()));
-        notice=label(box,"",13,muted,52);
         primary.setOnClickListener(v->{
             x=Bell.read(this);
             long now=SystemClock.elapsedRealtime();
@@ -88,19 +81,27 @@ public class Main extends Activity {
             else {x.state=IDLE;x.held=false;}
             save();
         });
-        notice.setOnClickListener(v->notificationSettings());
-        update=new Update(this,label(box,"",14,green,50));
+
+        update=new Update(this,this::updateSettingsLabel);
         installedVersion.setText(update.installedLabel());
         setContentView(scroll);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
-    TextView sound;
+    final String[] settingsItems=new String[4];
+    ArrayAdapter<String> settingsAdapter;
+    void updateSettingsLabel(String text){
+        settingsItems[3]=text;
+        if(settingsAdapter!=null)settingsAdapter.notifyDataSetChanged();
+    }
     void showSettings(){
-        String[] items={"休息模式 · "+(strict()?"强制休息":"温和提醒"),
-            "铃声与振动 · "+soundName(),"通知设置 · "+(notifications()?"已开启":"未开启"),
-            update.ready==null?"检查更新":"安装已下载的 "+update.ready};
-        new AlertDialog.Builder(this).setTitle("设置").setItems(items,(dialog,index)->{
+        boolean missingOverlay=Bell.prefs(this).getBoolean("strict",false)&&!Settings.canDrawOverlays(this);
+        settingsItems[0]="休息模式 · "+(missingOverlay?"悬浮窗未授权，暂用温和提醒":strict()?"强制休息":"温和提醒");
+        settingsItems[1]="铃声与振动 · "+soundName();
+        settingsItems[2]="通知设置 · "+(notifications()?"已开启":"未开启");
+        AlertDialog.Builder builder=new AlertDialog.Builder(this);
+        settingsAdapter=new ArrayAdapter<>(builder.getContext(),android.R.layout.simple_list_item_1,settingsItems);
+        builder.setTitle("设置").setAdapter(settingsAdapter,(dialog,index)->{
             switch(index){
                 case 0:
                     new AlertDialog.Builder(this).setTitle("休息模式")
@@ -112,7 +113,7 @@ public class Main extends Activity {
                 case 2:notificationSettings();break;
                 case 3:update.manualUpdate();break;
             }
-        }).setNegativeButton("关闭",null).show();
+        }).setOnDismissListener(d->settingsAdapter=null).setNegativeButton("关闭",null).show();
     }
     void setMode(boolean force){
         Bell.prefs(this).edit().putBoolean("strict",force).apply();
@@ -159,13 +160,13 @@ public class Main extends Activity {
                     new AlertDialog.Builder(this).setTitle("响铃时长")
                         .setItems(new String[]{"3 秒","5 秒（默认）","10 秒"},(dialog,index)->{
                             p.edit().putInt("seconds",new int[]{3,5,10}[index]).apply();
-                            paint();soundSettings();
+                            soundSettings();
                         }).show();
                     return;
                 case 4:p.edit().putBoolean("buzz",!p.getBoolean("buzz",true)).apply();break;
                 case 5:Alarm.play(this,true);return;
             }
-            paint();soundSettings();
+            soundSettings();
         }).setNegativeButton("完成",null).show();
     }
     protected void onActivityResult(int code,int result,Intent data){
@@ -193,13 +194,6 @@ public class Main extends Activity {
         other.setText(s==IDLE?"立即远眺 5 分钟":s==DUE?"跳过，开始下一轮":"结束本轮");
         count.setText("今日已完成  "+Bell.prefs(this).getInt(Bell.today(),0)+"  次远眺");
         if(x.held)status.setText("自动暂停中");
-        mode.setText(strict()?"强制休息   ·   切换为温和":"温和提醒   ·   切换为强制");
-        detail.setText(strict()?"到时全屏遮挡 5 分钟，随后自动关闭":
-            Bell.prefs(this).getBoolean("strict",false)?"悬浮窗未授权，暂用通知提醒":"到时发通知，5 分钟后自动进入下一轮");
-        SharedPreferences p=Bell.prefs(this);
-        sound.setText("提醒设置 · "+soundName()+("off".equals(p.getString("tone",""))?"":" "+p.getInt("seconds",5)+" 秒")
-            +(p.getBoolean("buzz",true)?" · 振动":""));
-        notice.setText(notifications()?"已开启通知提醒":"点此开启通知，接收后台提醒");
         getWindow().getDecorView().setKeepScreenOn(s==REST&&!x.held);
         refresh();
     }

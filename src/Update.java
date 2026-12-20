@@ -16,26 +16,25 @@ final class Update {
     static final String URL_APK=Release.url(Repository.NAME);
     static final ExecutorService worker=Executors.newSingleThreadExecutor();
     final Activity a;
-    final TextView button;
+    final java.util.function.Consumer<String> showStatus;
     final SharedPreferences prefs;
     final PackageInfo current;
     boolean busy,waiting;
     String ready;
-    Update(Activity activity,TextView view){
-        a=activity;button=view;prefs=a.getSharedPreferences("updates",0);
+    Update(Activity activity,java.util.function.Consumer<String> showStatus){
+        a=activity;this.showStatus=showStatus;prefs=a.getSharedPreferences("updates",0);
         try{current=a.getPackageManager().getPackageInfo(a.getPackageName(),PackageManager.GET_SIGNATURES);}
         catch(Exception e){throw new IllegalStateException(e);}
         worker.execute(()->UpdateJob.schedule(activity.getApplicationContext()));
         reset();
-        button.setOnClickListener(v->manualUpdate());
     }
     void manualUpdate(){
         if(busy)toast("正在检查更新…");
         else if(ready!=null)offer();
-        else check(true);
+        else {toast("正在检查更新…");check(true);}
     }
     String installedLabel(){return "当前版本 "+current.versionName;}
-    void reset(){button.setText("自动检查已开启 · 检查更新");}
+    void reset(){showStatus.accept("检查更新 · 自动检查已开启");}
     static final class OlderDownload extends IOException {}
     static File apk(Context c){return new File(c.getCacheDir(),"ready.apk");}
     void resume(){
@@ -60,7 +59,7 @@ final class Update {
                 PackageInfo info=inspect(cached);
                 if(info.versionCode>current.versionCode){
                     ready=info.versionName;
-                    button.setText("新版 "+ready+" 已下载   ·   点击安装");
+                    showStatus.accept("新版 "+ready+" · 点击安装");
                     return;
                 }
             }catch(RuntimeException ignored){}
@@ -98,7 +97,7 @@ final class Update {
     void check(boolean manual){
         if(busy)return;
         busy=true;
-        button.setText("正在检查更新…");
+        showStatus.accept("正在检查更新…");
         worker.execute(()->{
             try{
                 PackageInfo info=fetch(a,manual);
@@ -107,7 +106,7 @@ final class Update {
                     if(a.isFinishing()||a.isDestroyed())return;
                     if(info!=null){
                         ready=info.versionName;
-                        button.setText("新版 "+ready+" 已下载   ·   点击安装");
+                        showStatus.accept("新版 "+ready+" · 点击安装");
                         if(a.hasWindowFocus()){
                             prefs.edit().putInt("notified",info.versionCode).apply();
                             offer();
@@ -120,7 +119,7 @@ final class Update {
             }catch(Exception e){
                 a.runOnUiThread(()->{
                     busy=false;
-                    button.setText("更新检查失败   ·   点击重试");
+                    showStatus.accept("更新检查失败   ·   点击重试");
                     if(manual)toast(e instanceof OlderDownload?"下载的版本低于当前版本，已停止更新":
                         e instanceof SecurityException?"安装包验证失败，已停止更新":
                         e instanceof ProtocolException?"下载内容不是完整的 APK，请检查网络后重试":"无法获取更新，请检查网络或稍后重试");
@@ -173,7 +172,7 @@ final class Update {
             if(busy)return;
             String requested=ready;
             busy=true;
-            button.setText("正在准备安装…");
+            showStatus.accept("正在准备安装…");
             prefs.edit().remove("installError").apply();
             worker.execute(()->{
                 String failure=null;
@@ -192,7 +191,7 @@ final class Update {
                     busy=false;
                     if(a.isFinishing()||a.isDestroyed())return;
                     if(error!=null){ready=null;reset();toast(error);}
-                    else button.setText("新版 "+requested+" 已提交 · 点击重试");
+                    else showStatus.accept("新版 "+requested+" 已提交 · 点击重试");
                 });
             });
         }catch(Exception e){waiting=false;ready=null;reset();toast("无法打开安装包，请检查安装权限并重新检查更新");}
