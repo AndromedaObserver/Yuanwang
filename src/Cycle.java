@@ -6,6 +6,13 @@ class Cycle {
         long sec=(ms+999)/1000;
         return String.format(java.util.Locale.ROOT,"%02d:%02d",sec/60,sec%60);
     }
+    static int ringMillis(int seconds){
+        return seconds==3 || seconds==10 ? seconds*1000 : 5000;
+    }
+    boolean changedPhase(int before){
+        return !held && ((state==REST && (before==WORK || before==DUE))
+            || (before==REST && state==WORK));
+    }
     int state;
     boolean held;
     boolean running(){return state==WORK || state==REST || state==DUE;}

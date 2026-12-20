@@ -19,6 +19,10 @@
 
 The timer pauses when the screen turns off, the phone locks or a call is detected. Call detection uses Android audio mode and may miss some voice apps. After a reboot, a previously active timer starts a fresh cycle. A paused or stopped timer stays inactive. If reminders stop, check your device’s auto-start and battery settings.
 
+## Sound and vibration
+
+From 1.5.1.0, both modes play the system alarm tone for five seconds and vibrate twice when a break starts and when it finishes automatically. Tap **提醒设置** to choose an alarm tone, restore the system default, turn sound or vibration off, select 3, 5 or 10 seconds, or preview the alert. Playback stops when a call or screen lock is detected. Alarm volume and Do Not Disturb settings may affect playback. The notification channel displays alerts. Manage sound and vibration separately in the app.
+
 ## Updates and privacy
 
 Use four numeric components for releases (e.g. 1.5.0.0 → 1.5.0.1). Starting with 1.5.0.0, Yuanwang automatically checks GitHub Releases after first launch, normally once every 24 hours. Background checks require a connection and may be delayed by battery settings. Opening the app catches up on overdue checks. Enable notifications to hear about new versions in the background. Tap **检查更新** to check manually. Each check downloads the latest stable APK. Yuanwang verifies its package name and signing certificate and offers installation only for a higher version code. Android asks you to confirm installation. You may need to allow installs from this app first.

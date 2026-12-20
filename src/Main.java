@@ -4,6 +4,7 @@ import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.media.RingtoneManager;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -29,9 +30,7 @@ public class Main extends Activity {
     }
     public void onCreate(Bundle b){
         super.onCreate(b);
-        NotificationChannel channel=new NotificationChannel(Bell.CHANNEL,"远眺提醒",NotificationManager.IMPORTANCE_HIGH);
-        channel.enableVibration(true);
-        getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        Alarm.channel(this);
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);scroll.setFitsSystemWindows(true);
         scroll.setBackgroundColor(0xfff5f8f2);
@@ -56,6 +55,8 @@ public class Main extends Activity {
         other=label(box,"",16,green,54);
         mode=label(box,"",16,green,48);round(mode,0xffe2efe6);
         detail=label(box,"",14,muted,48);
+        sound=label(box,"",15,green,48);round(sound,0xffe2efe6);
+        sound.setOnClickListener(v->soundSettings());
         label(box,"息屏、通话时暂停 · 计时中重启自动恢复",13,muted,42);
         mode.setOnClickListener(v->{
             boolean force=!strict();
@@ -82,7 +83,7 @@ public class Main extends Activity {
         });
         other.setOnClickListener(v->{
             x=Bell.read(this);
-            if(x.state==IDLE)x.rest(SystemClock.elapsedRealtime());
+            if(x.state==IDLE){x.rest(SystemClock.elapsedRealtime());Alarm.play(this,false);}
             else if(x.state==DUE)x.start(SystemClock.elapsedRealtime());
             else {x.state=IDLE;x.held=false;}
             save();
@@ -97,6 +98,54 @@ public class Main extends Activity {
         setContentView(scroll);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
+    }
+    TextView sound;
+    String soundName(){
+        String tone=Bell.prefs(this).getString("tone","");
+        return tone.isEmpty()?"系统闹钟":tone.equals("off")?"静音":"自选铃声";
+    }
+    void soundSettings(){
+        SharedPreferences p=Bell.prefs(this);
+        String[] items={"选择闹钟铃声 · "+soundName(),"跟随系统默认闹钟","关闭铃声",
+            "响铃时长 · "+p.getInt("seconds",5)+" 秒","振动 · "+(p.getBoolean("buzz",true)?"已开启":"已关闭"),"试听提醒"};
+        new AlertDialog.Builder(this).setTitle("休息开始与结束提醒").setItems(items,(d,i)->{
+            Alarm.stop();
+            switch(i){
+                case 0:
+                    String old=p.getString("tone","");
+                    Intent picker=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                            old.startsWith("content:")?Uri.parse(old):Settings.System.DEFAULT_ALARM_ALERT_URI);
+                    try{startActivityForResult(picker,12);}
+                    catch(RuntimeException e){Toast.makeText(this,"本机无法打开系统铃声选择器",0).show();}
+                    return;
+                case 1:p.edit().remove("tone").apply();break;
+                case 2:p.edit().putString("tone","off").apply();break;
+                case 3:
+                    new AlertDialog.Builder(this).setTitle("响铃时长")
+                        .setItems(new String[]{"3 秒","5 秒（默认）","10 秒"},(dialog,index)->{
+                            p.edit().putInt("seconds",new int[]{3,5,10}[index]).apply();
+                            paint();soundSettings();
+                        }).show();
+                    return;
+                case 4:p.edit().putBoolean("buzz",!p.getBoolean("buzz",true)).apply();break;
+                case 5:Alarm.play(this,true);return;
+            }
+            paint();soundSettings();
+        }).setNegativeButton("完成",null).show();
+    }
+    protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code!=12||result!=RESULT_OK||data==null)return;
+        Uri uri=data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+        if(uri==null)return;
+        if(!"content".equals(uri.getScheme())){
+            Toast.makeText(this,"请重新选择系统铃声",0).show();return;
+        }
+        Bell.prefs(this).edit().putString("tone",RingtoneManager.isDefault(uri)?"":uri.toString()).apply();
     }
     boolean notifications(){
         NotificationManager n=getSystemService(NotificationManager.class);
@@ -116,6 +165,9 @@ public class Main extends Activity {
         mode.setText(strict()?"强制休息   ·   切换为温和":"温和提醒   ·   切换为强制");
         detail.setText(strict()?"到时全屏遮挡 5 分钟，随后自动关闭":
             Bell.prefs(this).getBoolean("strict",false)?"悬浮窗未授权，暂用通知提醒":"到时发通知，5 分钟后自动进入下一轮");
+        SharedPreferences p=Bell.prefs(this);
+        sound.setText("提醒设置 · "+soundName()+("off".equals(p.getString("tone",""))?"":" "+p.getInt("seconds",5)+" 秒")
+            +(p.getBoolean("buzz",true)?" · 振动":""));
         notice.setText(notifications()?"已开启通知提醒":"点此开启通知，接收后台提醒");
         getWindow().getDecorView().setKeepScreenOn(s==REST&&!x.held);
         refresh();
@@ -139,7 +191,7 @@ public class Main extends Activity {
         paint();handler.removeCallbacks(clock);clock.run();
         update.resume();
     }
-    protected void onPause(){handler.removeCallbacks(clock);super.onPause();}
+    protected void onPause(){Alarm.stopPreview();handler.removeCallbacks(clock);super.onPause();}
     class Dial extends View {
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         float fraction;

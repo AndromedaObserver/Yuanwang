@@ -7,7 +7,7 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class Bell extends BroadcastReceiver {
-    static final String CHANNEL="breaks", TRACK="timer";
+    static final String CHANNEL="break_visual", TRACK="timer";
     static String today(){return new SimpleDateFormat("yyyyMMdd",Locale.US).format(new Date());}
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("eye",0);}
     static int boot(Context c){return Settings.Global.getInt(c.getContentResolver(),"boot_count",-1);}

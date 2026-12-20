@@ -31,7 +31,7 @@ public class Watch extends Service {
         wm=getSystemService(WindowManager.class);
         audio=getSystemService(AudioManager.class);
         nm.createNotificationChannel(new NotificationChannel(Bell.TRACK,"计时状态",NotificationManager.IMPORTANCE_LOW));
-        nm.createNotificationChannel(new NotificationChannel(Bell.CHANNEL,"远眺提醒",NotificationManager.IMPORTANCE_HIGH));
+        Alarm.channel(this);
         startForeground(2,message(Bell.TRACK,"远望","正在恢复计时",0).build());
         IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
@@ -75,6 +75,8 @@ public class Watch extends Service {
             p.edit().putInt(day,p.getInt(day,0)+1).apply();
         }
         if(before!=x.state||wasHeld!=x.held)Bell.save(this,x);
+        if(x.held)Alarm.stop();
+        else if(x.changedPhase(before))Alarm.play(this,false);
         long ms=x.remaining(now);
         boolean rest=x.state==REST && !x.held;
         boolean strict=rest && Bell.prefs(this).getBoolean("strict",false) && Settings.canDrawOverlays(this);
@@ -129,6 +131,7 @@ public class Watch extends Service {
         }
     }
     public void onDestroy(){
+        Alarm.stop();
         unregisterReceiver(screen);
         if(unregister!=null)unregister.run();
         h.removeCallbacksAndMessages(null);
