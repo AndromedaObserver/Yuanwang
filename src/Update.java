@@ -36,15 +36,25 @@ final class Update {
     }
     String installedLabel(){return "当前版本 "+current.versionName;}
     void reset(){button.setText("自动检查已开启 · 检查更新");}
+    static final class OlderDownload extends IOException {}
+    static File apk(Context c){return new File(c.getCacheDir(),"ready.apk");}
     void resume(){
+        String error=prefs.getString("installError",null);
+        if(error!=null){
+            prefs.edit().remove("installError").apply();
+            new AlertDialog.Builder(a).setTitle("更新未完成").setMessage(installedLabel()+"\n"+error)
+                .setPositiveButton("知道了",null).show();
+        }
 
         if(waiting){
             waiting=false;
             if(a.getPackageManager().canRequestPackageInstalls())install();
             return;
         }
-        if(busy||ready!=null)return;
-        File cached=ApkProvider.apk(a);
+        if(busy)return;
+        ready=null;
+        reset();
+        File cached=apk(a);
         if(cached.isFile()){
             try{
                 PackageInfo info=inspect(cached);
@@ -56,13 +66,14 @@ final class Update {
             }catch(RuntimeException ignored){}
             cached.delete();
         }
+        if(error!=null)return;
         if(Release.due(System.currentTimeMillis(),prefs.getLong("checked",0))
             ||prefs.getInt("available",0)>current.versionCode)check(false);
     }
     static PackageInfo fetch(Context c,boolean manual)throws Exception{
         SharedPreferences p=c.getSharedPreferences("updates",0);
         PackageInfo installed=c.getPackageManager().getPackageInfo(c.getPackageName(),PackageManager.GET_SIGNATURES);
-        File cached=ApkProvider.apk(c);
+        File cached=apk(c);
         if(!manual&&!Release.due(System.currentTimeMillis(),p.getLong("checked",0))){
             if(cached.isFile()){
                 try{
@@ -76,9 +87,11 @@ final class Update {
         try{
             download(temp);
             PackageInfo info=inspect(c,installed,temp);
+            if(info.versionCode<installed.versionCode)throw new OlderDownload();
             boolean newer=info.versionCode>installed.versionCode;
             if(newer&&!temp.renameTo(cached))throw new IOException();
             p.edit().putLong("checked",System.currentTimeMillis()).putInt("available",info.versionCode).apply();
+            if(!newer)cached.delete();
             return newer?info:null;
         }finally{temp.delete();}
     }
@@ -108,7 +121,8 @@ final class Update {
                 a.runOnUiThread(()->{
                     busy=false;
                     button.setText("更新检查失败   ·   点击重试");
-                    if(manual)toast(e instanceof SecurityException?"安装包验证失败，已停止更新":
+                    if(manual)toast(e instanceof OlderDownload?"下载的版本低于当前版本，已停止更新":
+                        e instanceof SecurityException?"安装包验证失败，已停止更新":
                         e instanceof ProtocolException?"下载内容不是完整的 APK，请检查网络后重试":"无法获取更新，请检查网络或稍后重试");
                 });
             }
@@ -156,9 +170,31 @@ final class Update {
                 a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())));
                 return;
             }
-            if(inspect(ApkProvider.apk(a)).versionCode<=current.versionCode)throw new SecurityException();
-            a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(ApkProvider.URI,"application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            if(busy)return;
+            String requested=ready;
+            busy=true;
+            button.setText("正在准备安装…");
+            prefs.edit().remove("installError").apply();
+            worker.execute(()->{
+                String failure=null;
+                try{
+                    PackageInfo installed=a.getPackageManager().getPackageInfo(a.getPackageName(),PackageManager.GET_SIGNATURES);
+                    File file=apk(a);
+                    PackageInfo target=inspect(a,installed,file);
+                    if(!Release.matchesUpdate(installed.versionCode,target.versionCode,requested,target.versionName))
+                        failure="安装包版本已变化，请重新检查更新";
+                    else InstallResult.submit(a,file,target);
+                }catch(Exception e){
+                    failure="无法提交安装包，请重新下载或检查安装权限";
+                }
+                String error=failure;
+                a.runOnUiThread(()->{
+                    busy=false;
+                    if(a.isFinishing()||a.isDestroyed())return;
+                    if(error!=null){ready=null;reset();toast(error);}
+                    else button.setText("新版 "+requested+" 已提交 · 点击重试");
+                });
+            });
         }catch(Exception e){waiting=false;ready=null;reset();toast("无法打开安装包，请检查安装权限并重新检查更新");}
     }
     void toast(String text){Toast.makeText(a,text,Toast.LENGTH_LONG).show();}

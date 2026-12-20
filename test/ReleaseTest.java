@@ -2,6 +2,12 @@ package cn.yuanwang.eye;
 
 public class ReleaseTest {
     public static void main(String[] args) {
+        assert Release.matchesUpdate(10,11,"1.5.1.2","1.5.1.2");
+        assert Release.matchesUpdate(11,12,"1.5.1.3","1.5.1.3");
+        assert !Release.matchesUpdate(11,11,"1.5.1.2","1.5.1.2");
+        assert !Release.matchesUpdate(11,10,"1.5.1.1","1.5.1.1");
+        assert !Release.matchesUpdate(10,11,"1.5.1.3","1.5.1.2");
+        assert !Release.matchesUpdate(10,11,null,"1.5.1.2");
         assert Release.validDownload(29139,29139,0x504b0304);
         assert Release.validDownload(-1,29139,0x504b0304);
         assert !Release.validDownload(29139,20000,0x504b0304);

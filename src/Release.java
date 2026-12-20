@@ -1,6 +1,9 @@
 package cn.yuanwang.eye;
 
 final class Release {
+    static boolean matchesUpdate(int installed,int downloaded,String offered,String actual){
+        return downloaded>installed && offered!=null && offered.equals(actual);
+    }
     static boolean validDownload(long expected,long size,int header) {
         return header==0x504b0304 && size>=4 && (expected<0 || size==expected);
     }
