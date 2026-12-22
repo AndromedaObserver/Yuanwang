@@ -73,6 +73,7 @@ public class Main extends Activity {
             save();
             if(Build.VERSION.SDK_INT>=33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},1);
+            else suggestExactAlarm();
         });
         other.setOnClickListener(v->{
             x=Bell.read(this);
@@ -80,6 +81,7 @@ public class Main extends Activity {
             else if(x.state==DUE)x.start(SystemClock.elapsedRealtime());
             else {x.state=IDLE;x.held=false;}
             save();
+            suggestExactAlarm();
         });
 
         update=new Update(this,this::updateSettingsLabel);
@@ -88,7 +90,7 @@ public class Main extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
-    final String[] settingsItems=new String[5];
+    final String[] settingsItems=new String[6];
     ArrayAdapter<String> settingsAdapter;
     void updateSettingsLabel(String text){
         settingsItems[3]=text;
@@ -100,6 +102,7 @@ public class Main extends Activity {
         settingsItems[1]="铃声与振动 · "+soundName();
         settingsItems[2]="通知设置 · "+(notifications()?"已开启":"未开启");
         settingsItems[4]="闹钟和提醒 · "+(Bell.exact(this)?"精确定时已开启":"点击允许精确定时");
+        settingsItems[5]="锁屏测试与提醒记录";
         AlertDialog.Builder builder=new AlertDialog.Builder(this);
         settingsAdapter=new ArrayAdapter<>(builder.getContext(),android.R.layout.simple_list_item_1,settingsItems);
         builder.setTitle("设置").setAdapter(settingsAdapter,(dialog,index)->{
@@ -114,13 +117,45 @@ public class Main extends Activity {
                 case 2:notificationSettings();break;
                 case 3:update.manualUpdate();break;
                 case 4:
-                    if(Bell.exact(this))Toast.makeText(this,"精确定时已开启",0).show();
-                    else try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                        Uri.parse("package:"+getPackageName())));}
-                    catch(RuntimeException e){Toast.makeText(this,"请在系统特殊应用权限中允许远望使用闹钟和提醒",1).show();}
+                    exactSettings();
                     break;
+                case 5:testAlert();break;
             }
         }).setOnDismissListener(d->settingsAdapter=null).setNegativeButton("关闭",null).show();
+    }
+    boolean suggestedExact;
+    public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(focused)suggestExactAlarm();
+    }
+    void suggestExactAlarm(){
+        if(suggestedExact||x==null||!x.running()||Bell.exact(this)||isFinishing())return;
+        suggestedExact=true;
+        new AlertDialog.Builder(this).setTitle("开启锁屏准时提醒")
+            .setMessage("精确定时尚未开启，锁屏后闹钟可能延迟。请在系统中允许远望使用“闹钟和提醒”，返回后会自动重新安排计时。")
+            .setPositiveButton("去开启",(dialog,i)->exactSettings())
+            .setNegativeButton("稍后",null).show();
+    }
+    void exactSettings(){
+        if(Bell.exact(this))Toast.makeText(this,"精确定时已开启",0).show();
+        else try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+            Uri.parse("package:"+getPackageName())));}
+        catch(RuntimeException e){Toast.makeText(this,"请在系统特殊应用权限中允许远望使用闹钟和提醒",1).show();}
+    }
+    void testAlert(){
+        android.media.AudioManager audio=getSystemService(android.media.AudioManager.class);
+        int stream=android.media.AudioManager.STREAM_ALARM;
+        String message="闹钟音量 "+audio.getStreamVolume(stream)+"/"+audio.getStreamMaxVolume(stream)
+            +" · "+soundName()+"\n最近记录  "+Bell.prefs(this).getString("lastAlert","暂无")
+            +"\n\n开始后请立即锁屏，15 秒后按当前设置提醒一次，不改变正式计时。";
+        new AlertDialog.Builder(this).setTitle("锁屏测试与提醒记录").setMessage(message)
+            .setPositiveButton(Bell.exact(this)?"开始测试":"允许精确定时",(d,i)->{
+                if(!Bell.exact(this)){exactSettings();return;}
+                if(Bell.scheduleExact(this,Bell.TEST,SystemClock.elapsedRealtime()+15000)){
+                    Alarm.record(this,"测试已安排，等待系统触发");
+                    Toast.makeText(this,"请立即锁屏，15 秒后测试",1).show();
+                }else Toast.makeText(this,"无法安排测试，请检查闹钟和提醒权限",1).show();
+            }).setNegativeButton("关闭",null).show();
     }
     void setMode(boolean force){
         Bell.prefs(this).edit().putBoolean("strict",force).apply();

@@ -13,6 +13,15 @@ final class Alarm {
     private static final Handler timer=new Handler(Looper.getMainLooper());
     private static PowerManager.WakeLock wake;
     private static MediaPlayer player;
+    private static AudioFocusRequest focus;
+    private static AudioManager audio;
+    private static ToneGenerator backup;
+    static void record(Context c,String result){
+        String stamp=new java.text.SimpleDateFormat("MM-dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date());
+        boolean locked=!c.getSystemService(PowerManager.class).isInteractive()||
+            c.getSystemService(KeyguardManager.class).isKeyguardLocked();
+        Bell.prefs(c).edit().putString("lastAlert",stamp+(locked?" 锁屏":" 亮屏")+"\n"+result).apply();
+    }
     private static Vibrator vibrator;
     private static boolean previewing;
     private static final AudioAttributes attributes=new AudioAttributes.Builder()
@@ -27,6 +36,11 @@ final class Alarm {
     static void stopPreview(){if(previewing)stop();}
     static void stop(){
         timer.removeCallbacksAndMessages(null);
+        if(backup!=null){backup.release();backup=null;}
+        if(focus!=null){
+            try{audio.abandonAudioFocusRequest(focus);}catch(RuntimeException ignored){}
+            focus=null;
+        }
         if(wake!=null){
             if(wake.isHeld())wake.release();
             wake=null;
@@ -52,6 +66,7 @@ final class Alarm {
         stop();
         if(!allowed(c)){
             if(preview)Toast.makeText(c,"通话时暂停提醒",0).show();
+            else record(c,"通话中，未响铃");
             return;
         }
         SharedPreferences p=Bell.prefs(c);
@@ -70,14 +85,21 @@ final class Alarm {
         String tone=p.getString("tone","");
         if(tone.equals("off")){
             if(preview)Toast.makeText(c,"铃声已关闭",0).show();
+            else record(c,"铃声已关闭");
             timer.postDelayed(Alarm::stop,650);
             return;
         }
         if(preview && c.getSystemService(AudioManager.class).getStreamVolume(AudioManager.STREAM_ALARM)==0)
             Toast.makeText(c,"系统闹钟音量为零",0).show();
+        audio=c.getSystemService(AudioManager.class);
+        focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attributes).build();
+        try{audio.requestAudioFocus(focus);}catch(RuntimeException ignored){}
+        if(!preview)record(c,"已触发，准备播放");
+        int duration=Cycle.ringMillis(p.getInt("seconds",5));
         guard(c);
-        timer.postDelayed(Alarm::stop,4000);
-        prepare(c,tone,Cycle.ringMillis(p.getInt("seconds",5)));
+        timer.postDelayed(()->fallback(c,duration),4000);
+        prepare(c,tone,duration);
     }
     private static void prepare(Context c,String tone,int duration){
         try{
@@ -94,6 +116,8 @@ final class Alarm {
                 try{
                     source.setLooping(true);
                     source.start();
+                    if(!previewing)record(c,audio.getStreamVolume(AudioManager.STREAM_ALARM)==0?
+                        "系统闹钟音量为零":"已启动铃声播放");
                     timer.removeCallbacksAndMessages(null);
                     timer.postDelayed(Alarm::stop,duration);
                     guard(c);
@@ -111,9 +135,25 @@ final class Alarm {
             if(old!=null)try{old.release();}catch(RuntimeException ignored){}
             if(preview)Toast.makeText(c,"所选铃声不可用，改用系统闹钟铃声",0).show();
             prepare(c,"",duration);
-        }else{
+        }else fallback(c,duration);
+    }
+    private static void fallback(Context c,int duration){
+        timer.removeCallbacksAndMessages(null);
+        MediaPlayer old=player;
+        player=null;
+        if(old!=null)try{old.release();}catch(RuntimeException ignored){}
+        if(!allowed(c)){stop();return;}
+        try{
+            backup=new ToneGenerator(AudioManager.STREAM_ALARM,75);
+            if(!backup.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,duration))
+                throw new IllegalStateException();
+            if(!previewing)record(c,"原铃声无法播放，已启动备用提示音");
+            timer.postDelayed(Alarm::stop,duration);
+            guard(c);
+        }catch(RuntimeException e){
+            if(previewing)Toast.makeText(c,"无法播放，请重新选择铃声",0).show();
+            else record(c,"铃声与备用提示音均无法播放");
             stop();
-            if(preview)Toast.makeText(c,"无法播放，请重新选择铃声",0).show();
         }
     }
 }

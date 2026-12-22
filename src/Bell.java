@@ -29,6 +29,7 @@ public class Bell extends BroadcastReceiver {
             .putBoolean("held",x.held).putInt("boot",boot(c)).apply();
     }
     static final String BOUNDARY="cn.yuanwang.eye.BOUNDARY";
+    static final String TEST="cn.yuanwang.eye.TEST";
     static boolean exact(Context c){
         return Build.VERSION.SDK_INT<31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     }
@@ -36,15 +37,25 @@ public class Bell extends BroadcastReceiver {
         AlarmManager am=c.getSystemService(AlarmManager.class);
         PendingIntent fire=PendingIntent.getBroadcast(c,0,new Intent(c,Bell.class).setAction(BOUNDARY),
             PendingIntent.FLAG_IMMUTABLE);
-        if(!x.running()||x.held){am.cancel(fire);return;}
-        if(exact(c)){
-            PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,Main.class)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
-            long wall=System.currentTimeMillis()+Math.max(1,x.end-SystemClock.elapsedRealtime());
-            try{am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,open),fire);return;}
-            catch(SecurityException denied){android.util.Log.w("Eye","Using inexact alarm",denied);}
-        }
+        if(!x.running()||x.held){am.cancel(fire);am.cancel(serviceAlarm(c,BOUNDARY));return;}
+        if(scheduleExact(c,BOUNDARY,x.end)){am.cancel(fire);return;}
+        am.cancel(serviceAlarm(c,BOUNDARY));
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.end,fire);
+    }
+    static PendingIntent serviceAlarm(Context c,String action){
+        return PendingIntent.getForegroundService(c,0,new Intent(c,Watch.class).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE);
+    }
+    static boolean scheduleExact(Context c,String action,long end){
+        if(!exact(c))return false;
+        PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,Main.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+        long wall=System.currentTimeMillis()+Math.max(1,end-SystemClock.elapsedRealtime());
+        try{
+            c.getSystemService(AlarmManager.class).setAlarmClock(
+                new AlarmManager.AlarmClockInfo(wall,open),serviceAlarm(c,action));
+            return true;
+        }catch(SecurityException denied){return false;}
     }
     // Activity, service and alarm receiver all run on the main looper.
     static boolean advance(Context c,Cycle x,long now){

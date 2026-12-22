@@ -47,9 +47,28 @@ public class Watch extends Service {
         unregister=()->audio.removeOnModeChangedListener(listener);
     }
     public int onStartCommand(Intent intent,int flags,int id){
+        String action=intent==null?null:intent.getAction();
+        if(Bell.TEST.equals(action)){
+            Cycle current=Bell.read(this);
+            if(!current.running()||current.end-SystemClock.elapsedRealtime()>16000)
+                Alarm.play(this,false);
+            else Alarm.record(this,"临近正式提醒，跳过测试");
+            if(!current.running()){
+                testUntil=SystemClock.elapsedRealtime()+16000;
+                nm.notify(2,message(Bell.TRACK,"远望","锁屏提醒测试",0).build());
+                h.postDelayed(pulse,16000);
+                return START_NOT_STICKY;
+            }
+        }
+        if(Bell.BOUNDARY.equals(action)){
+            Cycle current=Bell.read(this);
+            if(current.running()&&!current.held&&current.end>SystemClock.elapsedRealtime())
+                Bell.schedule(this,current);
+        }
         refresh();
         return START_STICKY;
     }
+    long testUntil;
     Notification.Builder message(String channel,String title,String text,long ms){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Main.class)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
@@ -63,7 +82,13 @@ public class Watch extends Service {
     void refresh(){
         h.removeCallbacks(pulse);
         Cycle x=Bell.read(this);
-        if(!x.running()){stopSelf();return;}
+        if(!x.running()){
+            long delay=testUntil-SystemClock.elapsedRealtime();
+            if(delay>0)h.postDelayed(pulse,delay);
+            else stopSelf();
+            return;
+        }
+        testUntil=0;
         long now=SystemClock.elapsedRealtime();
         boolean awake=getSystemService(PowerManager.class).isInteractive()
             && !getSystemService(KeyguardManager.class).isKeyguardLocked();
