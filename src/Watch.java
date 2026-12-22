@@ -8,7 +8,7 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
-import java.util.Calendar;
+
 import static cn.yuanwang.eye.Cycle.*;
 
 public class Watch extends Service {
@@ -67,32 +67,13 @@ public class Watch extends Service {
         long now=SystemClock.elapsedRealtime();
         boolean awake=getSystemService(PowerManager.class).isInteractive()
             && !getSystemService(KeyguardManager.class).isKeyguardLocked();
-        boolean call=audio.getMode()!=AudioManager.MODE_NORMAL;
-        int before=x.state;
-        boolean wasHeld=x.held;
-        long oldEnd=x.end;
-        int completed=x.tick(now,call);
-        if(completed>0){
-            Calendar midnight=Calendar.getInstance();
-            long wall=midnight.getTimeInMillis();
-            midnight.set(Calendar.HOUR_OF_DAY,0);
-            midnight.set(Calendar.MINUTE,0);
-            midnight.set(Calendar.SECOND,0);
-            midnight.set(Calendar.MILLISECOND,0);
-            int today=x.completedToday(completed,now,wall-midnight.getTimeInMillis());
-            String day=Bell.today();
-            SharedPreferences p=Bell.prefs(this);
-            if(today>0)p.edit().putInt(day,p.getInt(day,0)+today).apply();
-        }
-        if(before!=x.state||wasHeld!=x.held||oldEnd!=x.end)Bell.save(this,x);
-        if(x.held||!awake)Alarm.stop();
-        else if(x.changedPhase(before)&&now-oldEnd<2000)Alarm.play(this,false);
+        Bell.advance(this,x,now);
         long ms=x.remaining(now);
         boolean rest=x.state==REST && !x.held;
         boolean strict=awake && rest && Bell.prefs(this).getBoolean("strict",false) && Settings.canDrawOverlays(this);
         if(strict && !failed)show(ms);
         else hide();
-        if(awake && rest && cover==null){
+        if(rest && cover==null){
             if(!alerted){
                 nm.notify(1,message(Bell.CHANNEL,"请看向 6 米以外","放松双眼，倒计时结束后自动继续",ms)
                     .setTimeoutAfter(ms).setAutoCancel(true).build());

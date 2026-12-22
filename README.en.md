@@ -18,11 +18,13 @@
 | 温和提醒 · Gentle (default) | A notification appears without blocking your current app. | Notifications |
 | 强制休息 · Strict | A full-screen countdown covers ordinary apps for 5 minutes. | Display over other apps. Without it, Yuanwang falls back to notifications. |
 
-Alerts stay silent while locked. On unlock, the timer catches up using elapsed time and counts breaks completed today. Calls pause the timer until they end. Call detection uses Android audio mode and may miss some voice apps. After a reboot, a previously active timer starts a fresh cycle. A paused or stopped timer stays inactive. If reminders stop, check your device’s auto-start and battery settings.
+From 1.5.1.6, sound and vibration settings also apply while locked. On unlock, the timer catches up using elapsed time and counts breaks completed today. Calls pause the timer until they end. Call detection uses Android audio mode and may miss some voice apps. After a reboot, a previously active timer starts a fresh cycle. A paused or stopped timer stays inactive. If reminders stop, check your device’s auto-start and battery settings.
 
 ## Sound and vibration
 
-From 1.5.1.0, both modes play the system alarm tone for five seconds and vibrate twice when a break starts and when it finishes automatically. Tap **设置 → 铃声与振动** to choose an alarm tone, restore the system default, turn sound or vibration off, select 3, 5 or 10 seconds, or preview the alert. Playback stops when a call or screen lock is detected. Alarm volume and Do Not Disturb settings may affect playback. The notification channel displays alerts. Manage sound and vibration separately in the app.
+From 1.5.1.0, both modes play the system alarm tone for five seconds and vibrate twice when a break starts and when it finishes automatically. Tap **设置 → 铃声与振动** to choose an alarm tone, restore the system default, turn sound or vibration off, select 3, 5 or 10 seconds, or preview the alert. Playback stops when a call is detected. Alarm volume and Do Not Disturb settings may affect playback. The notification channel displays alerts. Manage sound and vibration separately in the app.
+
+Allow exact scheduling in **设置 → 闹钟和提醒** (Alarms & reminders). Android may show the next alarm time. Without this access, deep sleep can delay reminders. A brief CPU wake lock supports playback for up to 16 seconds. Pause the timer if you want a quiet night.
 
 ## Updates and privacy
 

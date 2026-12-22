@@ -88,7 +88,7 @@ public class Main extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
-    final String[] settingsItems=new String[4];
+    final String[] settingsItems=new String[5];
     ArrayAdapter<String> settingsAdapter;
     void updateSettingsLabel(String text){
         settingsItems[3]=text;
@@ -99,6 +99,7 @@ public class Main extends Activity {
         settingsItems[0]="休息模式 · "+(missingOverlay?"悬浮窗未授权，暂用温和提醒":strict()?"强制休息":"温和提醒");
         settingsItems[1]="铃声与振动 · "+soundName();
         settingsItems[2]="通知设置 · "+(notifications()?"已开启":"未开启");
+        settingsItems[4]="闹钟和提醒 · "+(Bell.exact(this)?"精确定时已开启":"点击允许精确定时");
         AlertDialog.Builder builder=new AlertDialog.Builder(this);
         settingsAdapter=new ArrayAdapter<>(builder.getContext(),android.R.layout.simple_list_item_1,settingsItems);
         builder.setTitle("设置").setAdapter(settingsAdapter,(dialog,index)->{
@@ -112,6 +113,12 @@ public class Main extends Activity {
                 case 1:soundSettings();break;
                 case 2:notificationSettings();break;
                 case 3:update.manualUpdate();break;
+                case 4:
+                    if(Bell.exact(this))Toast.makeText(this,"精确定时已开启",0).show();
+                    else try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:"+getPackageName())));}
+                    catch(RuntimeException e){Toast.makeText(this,"请在系统特殊应用权限中允许远望使用闹钟和提醒",1).show();}
+                    break;
             }
         }).setOnDismissListener(d->settingsAdapter=null).setNegativeButton("关闭",null).show();
     }
@@ -205,6 +212,7 @@ public class Main extends Activity {
     Runnable clock=new Runnable(){public void run(){
         Cycle old=x;
         x=Bell.read(Main.this);
+        if(x.running()&&Bell.advance(Main.this,x,SystemClock.elapsedRealtime()))Bell.sync(Main.this,x);
         if(old.state!=x.state||old.held!=x.held||old.end!=x.end)paint();
         else refresh();
         if(x.running())handler.postDelayed(this,500);

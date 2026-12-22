@@ -11,6 +11,7 @@ import android.widget.Toast;
 // All playback and callbacks run on the main looper. Only one alert can own it.
 final class Alarm {
     private static final Handler timer=new Handler(Looper.getMainLooper());
+    private static PowerManager.WakeLock wake;
     private static MediaPlayer player;
     private static Vibrator vibrator;
     private static boolean previewing;
@@ -26,6 +27,10 @@ final class Alarm {
     static void stopPreview(){if(previewing)stop();}
     static void stop(){
         timer.removeCallbacksAndMessages(null);
+        if(wake!=null){
+            if(wake.isHeld())wake.release();
+            wake=null;
+        }
         previewing=false;
         MediaPlayer old=player;
         player=null;
@@ -36,9 +41,7 @@ final class Alarm {
         }
     }
     private static boolean allowed(Context c){
-        return c.getSystemService(AudioManager.class).getMode()==AudioManager.MODE_NORMAL
-            && c.getSystemService(PowerManager.class).isInteractive()
-            && !c.getSystemService(KeyguardManager.class).isKeyguardLocked();
+        return c.getSystemService(AudioManager.class).getMode()==AudioManager.MODE_NORMAL;
     }
     private static void guard(Context c){
         if(!allowed(c)){stop();return;}
@@ -48,11 +51,16 @@ final class Alarm {
         Context c=context.getApplicationContext();
         stop();
         if(!allowed(c)){
-            if(preview)Toast.makeText(c,"通话或锁屏时暂停提醒",0).show();
+            if(preview)Toast.makeText(c,"通话时暂停提醒",0).show();
             return;
         }
         SharedPreferences p=Bell.prefs(c);
         previewing=preview;
+        if(!preview){
+            wake=c.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:alert");
+            wake.setReferenceCounted(false);
+            wake.acquire(16000);
+        }
         if(p.getBoolean("buzz",true)){
             try{
                 vibrator=c.getSystemService(Vibrator.class);

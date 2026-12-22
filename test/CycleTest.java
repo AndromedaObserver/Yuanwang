@@ -63,6 +63,19 @@ public class CycleTest {
   assert x.tick(495*minute,true)==0 && x.held && x.state==Cycle.REST;
   assert x.tick(600*minute,false)==0 && x.remaining(600*minute)==Cycle.BREAK;
   assert x.tick(605*minute,false)==1 && x.remaining(605*minute)==Cycle.PERIOD;
+  // Late delivery and multiple owners observing the same deadline.
+  for(long delay:new long[]{0,2000,5000,61000,299999}){
+    x=new Cycle();
+    x.start(0);
+    long now=Cycle.PERIOD+delay;
+    int before=x.state;
+    assert x.tick(now,false)==0 && x.changedPhase(before);
+    assert x.state==Cycle.REST && x.remaining(now)==Cycle.BREAK-delay;
+    before=x.state;
+    assert x.tick(now,false)==0 && !x.changedPhase(before);
+    assert x.tick(Cycle.ROUND+delay,false)==1 && x.changedPhase(before);
+    assert x.tick(Cycle.ROUND+delay,false)==0 && !x.changedPhase(Cycle.WORK);
+  }
   System.out.println("Cycle tests passed");
  }
 }
