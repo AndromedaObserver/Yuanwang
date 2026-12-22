@@ -18,6 +18,7 @@ final class Alarm {
     private static ToneGenerator backup;
     static void record(Context c,String result){
         Trace.log(c,result);
+        ReportJob.queue(c,false);
         String stamp=new java.text.SimpleDateFormat("MM-dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date());
         String screen=!c.getSystemService(PowerManager.class).isInteractive()?" 熄屏":
             c.getSystemService(KeyguardManager.class).isKeyguardLocked()?" 亮屏未解锁":" 已解锁";

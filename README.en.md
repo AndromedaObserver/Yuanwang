@@ -30,6 +30,8 @@ From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup f
 
 ## Updates and privacy
 
+Since 1.5.1.11, **设置 → 自动回传日志** is off by default and intended for the private repository owner. Create a fine-grained token for AndromedaObserver/Yuanwang-Diagnostics only with Issues read/write access. Paste and verify it in the app. The token stays in app-private storage and needs replacement on expiry. Android queues a report after verification, reminders, skipped late alerts and tests. When online, each upload adds the latest 120 events and system status to private issue #1 as a comment. Disabling removes the local token. Delete uploaded comments separately on GitHub.
+
 **设置 → 诊断日志** keeps the last 120 events on the device, including timestamps, screen and power states, alarm delays, timer pauses and playback progress. You can preview, copy, share or clear the report. Review it before sharing because timestamps can reveal usage patterns.
 
 Starting with 1.5.1.3, Yuanwang rechecks the selected version and submits a separate Android installation session for your confirmation. If an older build reports that a higher version is installed, open the versioned APK from GitHub Releases to update in place.

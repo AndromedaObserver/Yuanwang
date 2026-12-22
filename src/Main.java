@@ -91,7 +91,7 @@ public class Main extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
-    final String[] settingsItems=new String[7];
+    final String[] settingsItems=new String[8];
     ArrayAdapter<String> settingsAdapter;
     void updateSettingsLabel(String text){
         settingsItems[3]=text;
@@ -105,6 +105,7 @@ public class Main extends Activity {
         settingsItems[4]="闹钟和提醒 · "+(Bell.exact(this)?"精确定时已开启":"点击允许精确定时");
         settingsItems[5]="锁屏测试与提醒记录";
         settingsItems[6]="诊断日志";
+        settingsItems[7]="自动回传日志 · "+(ReportJob.enabled(this)?"已开启":"已关闭");
         AlertDialog.Builder builder=new AlertDialog.Builder(this);
         settingsAdapter=new ArrayAdapter<>(builder.getContext(),android.R.layout.simple_list_item_1,settingsItems);
         builder.setTitle("设置").setAdapter(settingsAdapter,(dialog,index)->{
@@ -123,6 +124,7 @@ public class Main extends Activity {
                     break;
                 case 5:testAlert();break;
                 case 6:diagnostics();break;
+                case 7:ReportJob.settings(this);break;
             }
         }).setOnDismissListener(d->settingsAdapter=null).setNegativeButton("关闭",null).show();
     }
