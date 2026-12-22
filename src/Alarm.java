@@ -18,12 +18,13 @@ final class Alarm {
     private static ToneGenerator backup;
     static void record(Context c,String result){
         String stamp=new java.text.SimpleDateFormat("MM-dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date());
-        boolean locked=!c.getSystemService(PowerManager.class).isInteractive()||
-            c.getSystemService(KeyguardManager.class).isKeyguardLocked();
-        Bell.prefs(c).edit().putString("lastAlert",stamp+(locked?" 锁屏":" 亮屏")+"\n"+result).apply();
+        String screen=!c.getSystemService(PowerManager.class).isInteractive()?" 熄屏":
+            c.getSystemService(KeyguardManager.class).isKeyguardLocked()?" 亮屏未解锁":" 已解锁";
+        Bell.prefs(c).edit().putString("lastAlert",stamp+screen+"\n"+result).apply();
     }
     private static Vibrator vibrator;
     private static boolean previewing;
+    private static long expires;
     private static final AudioAttributes attributes=new AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
 
@@ -58,7 +59,7 @@ final class Alarm {
         return c.getSystemService(AudioManager.class).getMode()==AudioManager.MODE_NORMAL;
     }
     private static void guard(Context c){
-        if(!allowed(c)){stop();return;}
+        if(!allowed(c)||SystemClock.elapsedRealtime()>=expires){stop();return;}
         timer.postDelayed(()->guard(c),200);
     }
     static void play(Context context,boolean preview){
@@ -97,6 +98,7 @@ final class Alarm {
         try{audio.requestAudioFocus(focus);}catch(RuntimeException ignored){}
         if(!preview)record(c,"已触发，准备播放");
         int duration=Cycle.ringMillis(p.getInt("seconds",5));
+        expires=SystemClock.elapsedRealtime()+4000+duration;
         guard(c);
         timer.postDelayed(()->fallback(c,duration),4000);
         prepare(c,tone,duration);
@@ -112,8 +114,9 @@ final class Alarm {
             });
             m.setOnPreparedListener(source->{
                 if(source!=player)return;
-                if(!allowed(c)){stop();return;}
+                if(!allowed(c)||SystemClock.elapsedRealtime()>=expires){stop();return;}
                 try{
+                    expires=SystemClock.elapsedRealtime()+duration;
                     source.setLooping(true);
                     source.start();
                     if(!previewing)record(c,audio.getStreamVolume(AudioManager.STREAM_ALARM)==0?
@@ -142,7 +145,7 @@ final class Alarm {
         MediaPlayer old=player;
         player=null;
         if(old!=null)try{old.release();}catch(RuntimeException ignored){}
-        if(!allowed(c)){stop();return;}
+        if(!allowed(c)||SystemClock.elapsedRealtime()>=expires){stop();return;}
         try{
             backup=new ToneGenerator(AudioManager.STREAM_ALARM,75);
             if(!backup.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD,duration))

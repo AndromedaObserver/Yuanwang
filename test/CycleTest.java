@@ -76,6 +76,21 @@ public class CycleTest {
     assert x.tick(Cycle.ROUND+delay,false)==1 && x.changedPhase(before);
     assert x.tick(Cycle.ROUND+delay,false)==0 && !x.changedPhase(Cycle.WORK);
   }
+  for(long late:new long[]{0,4000,15000,15001,60000,299999}){
+    x=new Cycle();x.start(0);
+    long due=x.end,now=due+late;
+    x.tick(now,false);
+    assert x.alertDue(now,due)==(late<=15000);
+    assert !x.alertDue(now,x.end);
+    assert x.state==Cycle.REST && x.remaining(now)==Cycle.BREAK-late;
+    due=x.end;now=due+late;
+    x.tick(now,false);
+    assert x.alertDue(now,due)==(late<=15000);
+  }
+  x=new Cycle();x.start(0);
+  long due=x.end,now=Cycle.ROUND*10+100000;
+  assert x.tick(now,false)==10 && !x.alertDue(now,due);
+  assert !Cycle.timely(20000,0) && !Cycle.timely(1,2);
   System.out.println("Cycle tests passed");
  }
 }

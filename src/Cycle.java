@@ -23,6 +23,13 @@ class Cycle {
         held=blocked;
     }
     static final long ROUND=PERIOD+BREAK;
+    static boolean timely(long now,long due){
+        return due>0 && now>=due && now-due<=15000;
+    }
+    boolean alertDue(long now,long previousEnd){
+        if(held||now<previousEnd||!(state==WORK||state==REST))return false;
+        return timely(now,end-(state==REST?BREAK:PERIOD));
+    }
     // Advance from scheduled boundaries even if Android suspended the CPU for hours.
     int tick(long now, boolean call){
         if(!running())return 0;

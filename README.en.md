@@ -26,7 +26,7 @@ From 1.5.1.0, both modes play the system alarm tone for five seconds and vibrate
 
 Allow exact scheduling in **设置 → 闹钟和提醒** (Alarms & reminders). Android may show the next alarm time. Without this access, deep sleep can delay reminders. A brief CPU wake lock supports playback for up to 16 seconds. Pause the timer if you want a quiet night.
 
-From 1.5.1.8, exact alarms start the foreground timer service directly. Under **设置 → 锁屏测试与提醒记录**, check alarm volume, start a test and immediately lock the phone. The test runs after 15 seconds without changing the timer. The latest trigger and playback status stay on the device. A playback start does not confirm audible sound.
+From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup four seconds later. The app skips duplicate alerts and catches up silently when a reminder is more than 15 seconds late. Under **设置 → 锁屏测试与提醒记录**, check alarm volume, start a test and immediately lock the phone. The test runs after 15 seconds without changing the timer. The latest trigger and playback status stay on the device. A playback start does not confirm audible sound.
 
 ## Updates and privacy
 

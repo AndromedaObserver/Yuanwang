@@ -30,15 +30,18 @@ public class Bell extends BroadcastReceiver {
     }
     static final String BOUNDARY="cn.yuanwang.eye.BOUNDARY";
     static final String TEST="cn.yuanwang.eye.TEST";
+    static PendingIntent receiver(Context c,String action){
+        return PendingIntent.getBroadcast(c,0,new Intent(c,Bell.class).setAction(action)
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),PendingIntent.FLAG_IMMUTABLE);
+    }
     static boolean exact(Context c){
         return Build.VERSION.SDK_INT<31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     }
     static void schedule(Context c,Cycle x){
         AlarmManager am=c.getSystemService(AlarmManager.class);
-        PendingIntent fire=PendingIntent.getBroadcast(c,0,new Intent(c,Bell.class).setAction(BOUNDARY),
-            PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent fire=receiver(c,BOUNDARY);
         if(!x.running()||x.held){am.cancel(fire);am.cancel(serviceAlarm(c,BOUNDARY));return;}
-        if(scheduleExact(c,BOUNDARY,x.end)){am.cancel(fire);return;}
+        if(scheduleExact(c,BOUNDARY,x.end))return;
         am.cancel(serviceAlarm(c,BOUNDARY));
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.end,fire);
     }
@@ -52,8 +55,12 @@ public class Bell extends BroadcastReceiver {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
         long wall=System.currentTimeMillis()+Math.max(1,end-SystemClock.elapsedRealtime());
         try{
-            c.getSystemService(AlarmManager.class).setAlarmClock(
-                new AlarmManager.AlarmClockInfo(wall,open),serviceAlarm(c,action));
+            AlarmManager am=c.getSystemService(AlarmManager.class);
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,open),receiver(c,action));
+            if(TEST.equals(action))prefs(c).edit().putLong("testDue",end).apply();
+            // A different clock and delivery path cover a missed broadcast.
+            try{am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                end+4000,serviceAlarm(c,action));}catch(SecurityException ignored){}
             return true;
         }catch(SecurityException denied){return false;}
     }
@@ -79,7 +86,10 @@ public class Bell extends BroadcastReceiver {
         save(c,x);
         schedule(c,x);
         if(x.held)Alarm.stop();
-        else if(x.changedPhase(before))Alarm.play(c,false);
+        else if(!wasHeld && oldEnd<=now){
+            if(x.alertDue(now,oldEnd))Alarm.play(c,false);
+            else Alarm.record(c,"提醒已过期，已校正计时，不补响");
+        }
         return true;
     }
     static void sync(Context c,Cycle x){
@@ -89,6 +99,15 @@ public class Bell extends BroadcastReceiver {
         else c.stopService(i);
     }
     public void onReceive(Context c,Intent i){
+        if(TEST.equals(i.getAction())){
+            if(prefs(c).getLong("testDue",0)==0)return;
+            PowerManager.WakeLock bridge=c.getSystemService(PowerManager.class)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:testDelivery");
+            bridge.acquire(6000);
+            try{c.startForegroundService(new Intent(c,Watch.class).setAction(TEST));}
+            catch(IllegalStateException denied){Alarm.record(c,"系统阻止启动测试服务");}
+            return;
+        }
         Cycle x=read(c);
         if(!x.running())return;
         save(c,x);

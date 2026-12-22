@@ -147,8 +147,13 @@ public class Main extends Activity {
         int stream=android.media.AudioManager.STREAM_ALARM;
         String message="闹钟音量 "+audio.getStreamVolume(stream)+"/"+audio.getStreamMaxVolume(stream)
             +" · "+soundName()+"\n最近记录  "+Bell.prefs(this).getString("lastAlert","暂无")
-            +"\n\n开始后请立即锁屏，15 秒后按当前设置提醒一次，不改变正式计时。";
+            +"\n\n开始后请熄屏，15 秒后提醒一次。若只在亮屏后收到，请在应用信息中检查耗电管理，允许后台活动。";
         new AlertDialog.Builder(this).setTitle("锁屏测试与提醒记录").setMessage(message)
+            .setNeutralButton("应用信息",(d,i)->{
+                try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:"+getPackageName())));}
+                catch(ActivityNotFoundException e){Toast.makeText(this,"请长按远望图标打开应用信息",1).show();}
+            })
             .setPositiveButton(Bell.exact(this)?"开始测试":"允许精确定时",(d,i)->{
                 if(!Bell.exact(this)){exactSettings();return;}
                 if(Bell.scheduleExact(this,Bell.TEST,SystemClock.elapsedRealtime()+15000)){

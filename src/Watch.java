@@ -49,8 +49,16 @@ public class Watch extends Service {
     public int onStartCommand(Intent intent,int flags,int id){
         String action=intent==null?null:intent.getAction();
         if(Bell.TEST.equals(action)){
+            long due=Bell.prefs(this).getLong("testDue",0);
+            long now=SystemClock.elapsedRealtime();
+            if(due==0||now<due){refresh();return START_NOT_STICKY;}
+            Bell.prefs(this).edit().remove("testDue").apply();
+            getSystemService(AlarmManager.class).cancel(Bell.serviceAlarm(this,Bell.TEST));
+            getSystemService(AlarmManager.class).cancel(Bell.receiver(this,Bell.TEST));
             Cycle current=Bell.read(this);
-            if(!current.running()||current.end-SystemClock.elapsedRealtime()>16000)
+            if(!Cycle.timely(now,due))
+                Alarm.record(this,"测试延迟 "+((now-due)/1000)+" 秒，已跳过");
+            else if(!current.running()||current.end-now>16000)
                 Alarm.play(this,false);
             else Alarm.record(this,"临近正式提醒，跳过测试");
             if(!current.running()){
