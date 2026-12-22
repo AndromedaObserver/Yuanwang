@@ -4,7 +4,6 @@ import android.app.PendingIntent;
 import android.content.*;
 import android.content.pm.*;
 import android.os.Build;
-import android.widget.Toast;
 import java.io.*;
 
 public class InstallResult extends BroadcastReceiver {
@@ -28,10 +27,13 @@ public class InstallResult extends BroadcastReceiver {
                 if(size!=apk.length())throw new IOException("Incomplete APK");
                 session.fsync(out);
             }
-            Intent result=new Intent(c,InstallResult.class).putExtra("target",target.versionName);
+            Intent result=new Intent(c,InstallResult.class).putExtra("target",target.versionName)
+                .putExtra("targetCode",target.versionCode).putExtra("attempt",id);
             int flags=PendingIntent.FLAG_UPDATE_CURRENT;
             if(Build.VERSION.SDK_INT>=31)flags|=PendingIntent.FLAG_MUTABLE;
             PendingIntent callback=PendingIntent.getBroadcast(c,id,result,flags);
+            c.getSharedPreferences("updates",0).edit().putInt("attempt",id)
+                .remove("installError").remove("errorCode").commit();
             session.commit(callback.getIntentSender());
             committed=true;
         }finally{
@@ -40,7 +42,19 @@ public class InstallResult extends BroadcastReceiver {
     }
     public void onReceive(Context c,Intent result){
         int status=result.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
-        if(status==PackageInstaller.STATUS_SUCCESS)return;
+        SharedPreferences prefs=c.getSharedPreferences("updates",0);
+        int attempt=result.getIntExtra("attempt",-1);
+        if(attempt!=prefs.getInt("attempt",-1))return;
+        String target=result.getStringExtra("target");
+        int code=result.getIntExtra("targetCode",0);
+        try{
+            PackageInfo installed=c.getPackageManager().getPackageInfo(c.getPackageName(),0);
+            if(status==PackageInstaller.STATUS_SUCCESS||
+                !Release.needsInstallReport(installed.versionCode,installed.versionName,code,target)){
+                prefs.edit().remove("installError").remove("errorCode").remove("attempt").apply();
+                return;
+            }
+        }catch(PackageManager.NameNotFoundException e){return;}
         String message;
         if(status==PackageInstaller.STATUS_PENDING_USER_ACTION){
             Intent prompt=result.getParcelableExtra(Intent.EXTRA_INTENT);
@@ -55,8 +69,7 @@ public class InstallResult extends BroadcastReceiver {
             String reason=result.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             message="系统安装失败 ("+status+")"+(reason==null?"":"\n"+reason);
         }
-        String detail="目标版本 "+result.getStringExtra("target")+"\n"+message;
-        c.getSharedPreferences("updates",0).edit().putString("installError",detail).apply();
-        Toast.makeText(c,message,Toast.LENGTH_LONG).show();
+        String detail="目标版本 "+target+"\n"+message;
+        prefs.edit().putString("installError",detail).putInt("errorCode",code).apply();
     }
 }

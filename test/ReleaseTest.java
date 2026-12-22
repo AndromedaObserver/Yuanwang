@@ -2,6 +2,15 @@ package cn.yuanwang.eye;
 
 public class ReleaseTest {
     public static void main(String[] args) {
+        String legacy=Release.legacyTarget("目标版本 1.5.1.7\n安装已取消");
+        assert "1.5.1.7".equals(legacy);
+        assert !Release.needsInstallReport(16,"1.5.1.7",0,legacy);
+        assert !Release.needsInstallReport(19,"1.5.1.10",0,legacy);
+        assert Release.needsInstallReport(15,"1.5.1.6",0,legacy);
+        assert !Release.needsInstallReport(16,"1.5.1.7",16,legacy);
+        assert !Release.needsInstallReport(17,"1.5.1.8",16,legacy);
+        assert Release.needsInstallReport(15,"1.5.1.6",16,legacy);
+        assert Release.needsInstallReport(16,"1.5.1.7",0,Release.legacyTarget("unknown"));
         assert Release.matchesUpdate(10,11,"1.5.1.2","1.5.1.2");
         assert Release.matchesUpdate(11,12,"1.5.1.3","1.5.1.3");
         assert !Release.matchesUpdate(11,11,"1.5.1.2","1.5.1.2");

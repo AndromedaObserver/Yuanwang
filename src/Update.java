@@ -40,7 +40,12 @@ final class Update {
     void resume(){
         String error=prefs.getString("installError",null);
         if(error!=null){
-            prefs.edit().remove("installError").apply();
+            int code=prefs.getInt("errorCode",0);
+            prefs.edit().remove("installError").remove("errorCode").apply();
+            if(!Release.needsInstallReport(current.versionCode,current.versionName,code,Release.legacyTarget(error)))
+                error=null;
+        }
+        if(error!=null){
             new AlertDialog.Builder(a).setTitle("更新未完成").setMessage(installedLabel()+"\n"+error)
                 .setPositiveButton("知道了",null).show();
         }
@@ -173,7 +178,7 @@ final class Update {
             String requested=ready;
             busy=true;
             showStatus.accept("正在准备安装…");
-            prefs.edit().remove("installError").apply();
+            prefs.edit().remove("installError").remove("errorCode").apply();
             worker.execute(()->{
                 String failure=null;
                 try{
