@@ -36,6 +36,7 @@ final class Trace {
         return "远望闹钟诊断 · "+version+" · Android API "+Build.VERSION.SDK_INT
             +"\n精确定时="+Bell.exact(c)+" 电池优化豁免="+pm.isIgnoringBatteryOptimizations(c.getPackageName())
             +(Build.VERSION.SDK_INT>=28?" 后台受限="+c.getSystemService(ActivityManager.class).isBackgroundRestricted():"")
+            +" 熄屏兼容="+Watch.compatibility(c)
             +"\n"+audio(c)+" 通知="+c.getSystemService(NotificationManager.class).areNotificationsEnabled()
             +"\n计时状态="+x.state+" 剩余毫秒="+x.remaining(SystemClock.elapsedRealtime())
             +"\n"+store(c).getString("events","暂无事件");

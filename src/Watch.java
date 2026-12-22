@@ -14,6 +14,36 @@ import static cn.yuanwang.eye.Cycle.*;
 public class Watch extends Service {
     final Handler h=new Handler(Looper.getMainLooper());
     final Runnable pulse=this::refresh;
+    static boolean compatibility(Context c){
+        return Bell.prefs(c).getBoolean("lockCompat","realme".equalsIgnoreCase(Build.BRAND)
+            ||"realme".equalsIgnoreCase(Build.MANUFACTURER));
+    }
+    long offSince=-1,protectedEnd=-1;
+    PowerManager.WakeLock protection;
+    void releaseProtection(){
+        if(protection!=null){
+            if(protection.isHeld())protection.release();
+            protection=null;
+            Trace.log(this,"结束熄屏保护");
+        }
+        protectedEnd=-1;
+    }
+    void protect(Cycle x,long now){
+        PowerManager pm=getSystemService(PowerManager.class);
+        if(pm.isInteractive())offSince=-1;
+        else if(offSince<0)offSince=now;
+        long ms=Cycle.protectionMs(offSince,now,x.end,!x.held&&compatibility(this));
+        if(ms==0){releaseProtection();return;}
+        if(protection!=null&&protectedEnd==x.end&&protection.isHeld())return;
+        releaseProtection();
+        try{
+            protection=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:screenOff");
+            protection.setReferenceCounted(false);
+            protection.acquire(ms);
+            protectedEnd=x.end;
+            Trace.log(this,"熄屏保护ms="+ms+" 持有="+protection.isHeld());
+        }catch(RuntimeException e){releaseProtection();Trace.log(this,"无法开启熄屏保护");}
+    }
     final BroadcastReceiver screen=new BroadcastReceiver(){
         public void onReceive(Context c,Intent i){Trace.log(c,"屏幕状态变化");refresh();}
     };
@@ -94,6 +124,7 @@ public class Watch extends Service {
         h.removeCallbacks(pulse);
         Cycle x=Bell.read(this);
         if(!x.running()){
+            releaseProtection();
             long delay=testUntil-SystemClock.elapsedRealtime();
             if(delay>0)h.postDelayed(pulse,delay);
             else stopSelf();
@@ -104,6 +135,7 @@ public class Watch extends Service {
         boolean awake=getSystemService(PowerManager.class).isInteractive()
             && !getSystemService(KeyguardManager.class).isKeyguardLocked();
         Bell.advance(this,x,now);
+        protect(x,now);
         long ms=x.remaining(now);
         boolean rest=x.state==REST && !x.held;
         boolean strict=awake && rest && Bell.prefs(this).getBoolean("strict",false) && Settings.canDrawOverlays(this);
@@ -160,6 +192,7 @@ public class Watch extends Service {
         }
     }
     public void onDestroy(){
+        releaseProtection();
         Trace.log(this,"服务销毁");
         Alarm.stop();
         unregisterReceiver(screen);

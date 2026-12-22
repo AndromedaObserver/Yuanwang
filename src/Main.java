@@ -91,7 +91,7 @@ public class Main extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
-    final String[] settingsItems=new String[8];
+    final String[] settingsItems=new String[9];
     ArrayAdapter<String> settingsAdapter;
     void updateSettingsLabel(String text){
         settingsItems[3]=text;
@@ -106,6 +106,7 @@ public class Main extends Activity {
         settingsItems[5]="锁屏测试与提醒记录";
         settingsItems[6]="诊断日志";
         settingsItems[7]="自动回传日志 · "+(ReportJob.enabled(this)?"已开启":"已关闭");
+        settingsItems[8]="熄屏兼容模式 · "+(Watch.compatibility(this)?"已开启":"已关闭");
         AlertDialog.Builder builder=new AlertDialog.Builder(this);
         settingsAdapter=new ArrayAdapter<>(builder.getContext(),android.R.layout.simple_list_item_1,settingsItems);
         builder.setTitle("设置").setAdapter(settingsAdapter,(dialog,index)->{
@@ -125,8 +126,24 @@ public class Main extends Activity {
                 case 5:testAlert();break;
                 case 6:diagnostics();break;
                 case 7:ReportJob.settings(this);break;
+                case 8:lockSettings();break;
             }
         }).setOnDismissListener(d->settingsAdapter=null).setNegativeButton("关闭",null).show();
+    }
+    void lockSettings(){
+        boolean on=Watch.compatibility(this);
+        boolean exempt=getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        new AlertDialog.Builder(this).setTitle("熄屏兼容模式")
+            .setMessage("计时中熄屏后，最多约 25 分钟保持处理器运行，不点亮屏幕，可能增加耗电。亮屏、暂停或通话时释放。真我手机默认开启。\n\n"
+                +(exempt?"系统电池优化已豁免。":"系统电池优化仍生效。若提醒延迟，请在应用信息的耗电管理中允许后台活动。"))
+            .setPositiveButton(on?"关闭兼容模式":"开启兼容模式",(d,i)->{
+                Bell.prefs(this).edit().putBoolean("lockCompat",!on).apply();
+                Cycle current=Bell.read(this);
+                if(current.running())Bell.sync(this,current);
+            }).setNeutralButton("应用信息",(d,i)->{
+                try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+                catch(ActivityNotFoundException e){Toast.makeText(this,"请长按远望图标打开应用信息",1).show();}
+            }).setNegativeButton("返回",null).show();
     }
     boolean suggestedExact;
     public void onWindowFocusChanged(boolean focused){
@@ -178,7 +195,9 @@ public class Main extends Activity {
             })
             .setPositiveButton(Bell.exact(this)?"开始测试":"允许精确定时",(d,i)->{
                 if(!Bell.exact(this)){exactSettings();return;}
-                if(Bell.scheduleExact(this,Bell.TEST,SystemClock.elapsedRealtime()+15000)){
+                long due=SystemClock.elapsedRealtime()+15000;
+                if(Bell.scheduleExact(this,Bell.TEST,due)){
+                    if(Watch.compatibility(this))Bell.protectTest(getApplicationContext(),due);
                     Alarm.record(this,"测试已安排，等待系统触发");
                     Toast.makeText(this,"请立即锁屏，15 秒后测试",1).show();
                 }else Toast.makeText(this,"无法安排测试，请检查闹钟和提醒权限",1).show();

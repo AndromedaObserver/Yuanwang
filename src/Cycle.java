@@ -27,8 +27,11 @@ class Cycle {
         return due>0 && now>=due && now-due<=15000;
     }
     boolean alertDue(long now,long previousEnd){
-        if(held||now<previousEnd||!(state==WORK||state==REST))return false;
-        return timely(now,end-(state==REST?BREAK:PERIOD));
+        return !held && (state==WORK||state==REST) && timely(now,previousEnd);
+    }
+    static long protectionMs(long offSince,long now,long end,boolean active){
+        if(!active||offSince<0||now<offSince||end<=now)return 0;
+        return Math.max(0,Math.min(ROUND+15000-(now-offSince),end-now+5000));
     }
     // Advance from scheduled boundaries even if Android suspended the CPU for hours.
     int tick(long now, boolean call){

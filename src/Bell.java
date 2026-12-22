@@ -30,6 +30,17 @@ public class Bell extends BroadcastReceiver {
     }
     static final String BOUNDARY="cn.yuanwang.eye.BOUNDARY";
     static final String TEST="cn.yuanwang.eye.TEST";
+    static void protectTest(Context c,long due){
+        PowerManager.WakeLock lock=c.getSystemService(PowerManager.class)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:shortTest");
+        lock.setReferenceCounted(false);
+        try{lock.acquire(21000);}catch(RuntimeException e){Trace.log(c,"测试保护不可用");return;}
+        new Handler(Looper.getMainLooper()).postDelayed(()->{
+            if(prefs(c).getLong("testDue",0)!=due)return;
+            try{c.startForegroundService(new Intent(c,Watch.class).setAction(TEST));}
+            catch(IllegalStateException e){Trace.log(c,"测试备用服务受限");}
+        },Math.max(1,due-SystemClock.elapsedRealtime()+200));
+    }
     static PendingIntent receiver(Context c,String action){
         return PendingIntent.getBroadcast(c,0,new Intent(c,Bell.class).setAction(action)
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),PendingIntent.FLAG_IMMUTABLE);

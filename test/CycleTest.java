@@ -91,6 +91,16 @@ public class CycleTest {
   long due=x.end,now=Cycle.ROUND*10+100000;
   assert x.tick(now,false)==10 && !x.alertDue(now,due);
   assert !Cycle.timely(20000,0) && !Cycle.timely(1,2);
+  x=new Cycle();x.rest(0);
+  due=x.end;now=due+1501306;
+  assert x.tick(now,false)==2 && x.state==Cycle.WORK;
+  assert !x.alertDue(now,due) && x.remaining(now)==1198694;
+  assert Cycle.protectionMs(100,100,1200100,true)==1205000;
+  assert Cycle.protectionMs(100,1200100,1500100,true)==305000;
+  assert Cycle.protectionMs(100,1500100,2700100,true)==15000;
+  assert Cycle.protectionMs(100,1515100,2700100,true)==0;
+  assert Cycle.protectionMs(-1,500,1000,true)==0;
+  assert Cycle.protectionMs(100,500,1000,false)==0;
   System.out.println("Cycle tests passed");
  }
 }

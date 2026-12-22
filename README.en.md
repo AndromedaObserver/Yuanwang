@@ -28,6 +28,8 @@ Allow exact scheduling in **设置 → 闹钟和提醒** (Alarms & reminders). A
 
 From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup four seconds later. The app skips duplicate alerts and catches up silently when a reminder is more than 15 seconds late. Under **设置 → 锁屏测试与提醒记录**, check alarm volume, start a test and immediately lock the phone. The test runs after 15 seconds without changing the timer. The latest trigger and playback status stay on the device. A playback start does not confirm audible sound.
 
+From 1.5.1.12, **设置 → 熄屏兼容模式** is on by default on realme phones. An active timer requests a partial wake lock for up to about 25 minutes after screen-off, releasing it on screen-on, pause or call detection. The lock-screen test requests up to 21 seconds separately. This may increase battery use. Android may still restrict background execution. System alarms remain scheduled beyond the protection window. Expired reminders are skipped even after an entire missed cycle.
+
 ## Updates and privacy
 
 Since 1.5.1.11, **设置 → 自动回传日志** is off by default and intended for the private repository owner. Create a fine-grained token for AndromedaObserver/Yuanwang-Diagnostics only with Issues read/write access. Paste and verify it in the app. The token stays in app-private storage and needs replacement on expiry. Android queues a report after verification, reminders, skipped late alerts and tests. When online, each upload adds the latest 120 events and system status to private issue #1 as a comment. Disabling removes the local token. Delete uploaded comments separately on GitHub.
