@@ -30,6 +30,8 @@ From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup f
 
 ## Updates and privacy
 
+**设置 → 诊断日志** keeps the last 120 events on the device, including timestamps, screen and power states, alarm delays, timer pauses and playback progress. You can preview, copy, share or clear the report. Review it before sharing because timestamps can reveal usage patterns.
+
 Starting with 1.5.1.3, Yuanwang rechecks the selected version and submits a separate Android installation session for your confirmation. If an older build reports that a higher version is installed, open the versioned APK from GitHub Releases to update in place.
 
 Starting with 1.5.1.1, **当前版本** under the home screen title always shows the installed version. The installation prompt lists both the installed and downloaded versions. Reopen Yuanwang after installation to confirm the change.

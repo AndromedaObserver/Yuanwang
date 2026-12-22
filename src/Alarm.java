@@ -17,6 +17,7 @@ final class Alarm {
     private static AudioManager audio;
     private static ToneGenerator backup;
     static void record(Context c,String result){
+        Trace.log(c,result);
         String stamp=new java.text.SimpleDateFormat("MM-dd HH:mm:ss",java.util.Locale.ROOT).format(new java.util.Date());
         String screen=!c.getSystemService(PowerManager.class).isInteractive()?" 熄屏":
             c.getSystemService(KeyguardManager.class).isKeyguardLocked()?" 亮屏未解锁":" 已解锁";
@@ -95,7 +96,8 @@ final class Alarm {
         audio=c.getSystemService(AudioManager.class);
         focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(attributes).build();
-        try{audio.requestAudioFocus(focus);}catch(RuntimeException ignored){}
+        try{int result=audio.requestAudioFocus(focus);Trace.log(c,Trace.audio(c)+" 焦点="+result);}
+        catch(RuntimeException ignored){Trace.log(c,"音频焦点或状态查询失败");}
         if(!preview)record(c,"已触发，准备播放");
         int duration=Cycle.ringMillis(p.getInt("seconds",5));
         expires=SystemClock.elapsedRealtime()+4000+duration;
@@ -109,7 +111,7 @@ final class Alarm {
             player=m;
             m.setAudioAttributes(attributes);
             m.setOnErrorListener((source,what,extra)->{
-                if(source==player)failed(c,tone,duration);
+                if(source==player){Trace.log(c,"播放器错误 "+what+"/"+extra);failed(c,tone,duration);}
                 return true;
             });
             m.setOnPreparedListener(source->{
@@ -122,13 +124,20 @@ final class Alarm {
                     if(!previewing)record(c,audio.getStreamVolume(AudioManager.STREAM_ALARM)==0?
                         "系统闹钟音量为零":"已启动铃声播放");
                     timer.removeCallbacksAndMessages(null);
-                    timer.postDelayed(Alarm::stop,duration);
+                    long started=SystemClock.elapsedRealtime();
+                    timer.postDelayed(()->{
+                        if(source!=player)return;
+                        try{Trace.log(c,"播放检查 间隔ms="+(SystemClock.elapsedRealtime()-started)
+                            +" 播放中="+source.isPlaying()+" 进度ms="+source.getCurrentPosition());}
+                        catch(RuntimeException e){Trace.log(c,"播放检查失败");}
+                    },1000);
+                    timer.postDelayed(()->{Trace.log(c,"停止响铃 间隔ms="+(SystemClock.elapsedRealtime()-started));stop();},duration);
                     guard(c);
-                }catch(RuntimeException e){failed(c,tone,duration);}
+                }catch(RuntimeException e){Trace.log(c,"播放启动失败");failed(c,tone,duration);}
             });
             m.setDataSource(c,tone.isEmpty()?Settings.System.DEFAULT_ALARM_ALERT_URI:Uri.parse(tone));
             m.prepareAsync();
-        }catch(Exception e){failed(c,tone,duration);}
+        }catch(Exception e){Trace.log(c,"加载铃声失败");failed(c,tone,duration);}
     }
     private static void failed(Context c,String tone,int duration){
         boolean preview=previewing;
@@ -141,6 +150,7 @@ final class Alarm {
         }else fallback(c,duration);
     }
     private static void fallback(Context c,int duration){
+        Trace.log(c,"尝试备用提示音");
         timer.removeCallbacksAndMessages(null);
         MediaPlayer old=player;
         player=null;

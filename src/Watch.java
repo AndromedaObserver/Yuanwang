@@ -15,7 +15,7 @@ public class Watch extends Service {
     final Handler h=new Handler(Looper.getMainLooper());
     final Runnable pulse=this::refresh;
     final BroadcastReceiver screen=new BroadcastReceiver(){
-        public void onReceive(Context c,Intent i){refresh();}
+        public void onReceive(Context c,Intent i){Trace.log(c,"屏幕状态变化");refresh();}
     };
     NotificationManager nm;
     WindowManager wm;
@@ -34,6 +34,7 @@ public class Watch extends Service {
         nm.createNotificationChannel(new NotificationChannel(Bell.TRACK,"计时状态",NotificationManager.IMPORTANCE_LOW));
         Alarm.channel(this);
         startForeground(2,message(Bell.TRACK,"远望","正在恢复计时",0).build());
+        Trace.log(this,"前台服务创建");
         IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);
@@ -48,9 +49,11 @@ public class Watch extends Service {
     }
     public int onStartCommand(Intent intent,int flags,int id){
         String action=intent==null?null:intent.getAction();
+        Trace.log(this,Bell.TEST.equals(action)?"服务收到测试":Bell.BOUNDARY.equals(action)?"备用计时触发":"服务恢复计时");
         if(Bell.TEST.equals(action)){
             long due=Bell.prefs(this).getLong("testDue",0);
             long now=SystemClock.elapsedRealtime();
+            if(due!=0)Trace.log(this,"测试服务延迟ms="+(now-due));
             if(due==0||now<due){refresh();return START_NOT_STICKY;}
             Bell.prefs(this).edit().remove("testDue").apply();
             getSystemService(AlarmManager.class).cancel(Bell.serviceAlarm(this,Bell.TEST));
@@ -157,6 +160,7 @@ public class Watch extends Service {
         }
     }
     public void onDestroy(){
+        Trace.log(this,"服务销毁");
         Alarm.stop();
         unregisterReceiver(screen);
         if(unregister!=null)unregister.run();

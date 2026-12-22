@@ -44,25 +44,27 @@ public class Bell extends BroadcastReceiver {
         if(scheduleExact(c,BOUNDARY,x.end))return;
         am.cancel(serviceAlarm(c,BOUNDARY));
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.end,fire);
+        Trace.log(c,"非精确定时 剩余ms="+(x.end-SystemClock.elapsedRealtime()));
     }
     static PendingIntent serviceAlarm(Context c,String action){
         return PendingIntent.getForegroundService(c,0,new Intent(c,Watch.class).setAction(action),
             PendingIntent.FLAG_IMMUTABLE);
     }
     static boolean scheduleExact(Context c,String action,long end){
-        if(!exact(c))return false;
+        if(!exact(c)){Trace.log(c,"无精确定时权限");return false;}
         PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,Main.class)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
         long wall=System.currentTimeMillis()+Math.max(1,end-SystemClock.elapsedRealtime());
         try{
             AlarmManager am=c.getSystemService(AlarmManager.class);
             am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,open),receiver(c,action));
+            Trace.log(c,(TEST.equals(action)?"测试":"计时")+" 已设闹钟 剩余ms="+(end-SystemClock.elapsedRealtime()));
             if(TEST.equals(action))prefs(c).edit().putLong("testDue",end).apply();
             // A different clock and delivery path cover a missed broadcast.
             try{am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                end+4000,serviceAlarm(c,action));}catch(SecurityException ignored){}
+                end+4000,serviceAlarm(c,action));}catch(SecurityException ignored){Trace.log(c,"备用定时被拒");}
             return true;
-        }catch(SecurityException denied){return false;}
+        }catch(SecurityException denied){Trace.log(c,"闹钟调度被拒");return false;}
     }
     // Activity, service and alarm receiver all run on the main looper.
     static boolean advance(Context c,Cycle x,long now){
@@ -71,6 +73,7 @@ public class Bell extends BroadcastReceiver {
         long oldEnd=x.end;
         int completed=x.tick(now,c.getSystemService(AudioManager.class).getMode()!=AudioManager.MODE_NORMAL);
         if(before==x.state&&wasHeld==x.held&&oldEnd==x.end)return false;
+        Trace.log(c,"状态 "+before+"→"+x.state+" 暂停="+x.held+" 距原定时刻ms="+(now-oldEnd));
         if(completed>0){
             Calendar midnight=Calendar.getInstance();
             long wall=midnight.getTimeInMillis();
@@ -99,6 +102,10 @@ public class Bell extends BroadcastReceiver {
         else c.stopService(i);
     }
     public void onReceive(Context c,Intent i){
+        long due=TEST.equals(i.getAction())?prefs(c).getLong("testDue",0):read(c).end;
+        if(TEST.equals(i.getAction())||BOUNDARY.equals(i.getAction()))
+            Trace.log(c,(TEST.equals(i.getAction())?"测试":"计时")+" 广播 距到期ms="+(due==0?"无":SystemClock.elapsedRealtime()-due));
+        else Trace.log(c,"系统变更，恢复调度");
         if(TEST.equals(i.getAction())){
             if(prefs(c).getLong("testDue",0)==0)return;
             PowerManager.WakeLock bridge=c.getSystemService(PowerManager.class)
@@ -112,6 +119,6 @@ public class Bell extends BroadcastReceiver {
         if(!x.running())return;
         save(c,x);
         advance(c,x,SystemClock.elapsedRealtime());
-        try{sync(c,x);}catch(IllegalStateException e){android.util.Log.w("Eye","Restart deferred",e);}
+        try{sync(c,x);}catch(IllegalStateException e){Trace.log(c,"服务重启被拒");}
     }
 }

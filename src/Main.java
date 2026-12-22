@@ -30,6 +30,7 @@ public class Main extends Activity {
     }
     public void onCreate(Bundle b){
         super.onCreate(b);
+        Trace.log(this,"打开远望");
         Alarm.channel(this);
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);scroll.setFitsSystemWindows(true);
@@ -90,7 +91,7 @@ public class Main extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
-    final String[] settingsItems=new String[6];
+    final String[] settingsItems=new String[7];
     ArrayAdapter<String> settingsAdapter;
     void updateSettingsLabel(String text){
         settingsItems[3]=text;
@@ -103,6 +104,7 @@ public class Main extends Activity {
         settingsItems[2]="通知设置 · "+(notifications()?"已开启":"未开启");
         settingsItems[4]="闹钟和提醒 · "+(Bell.exact(this)?"精确定时已开启":"点击允许精确定时");
         settingsItems[5]="锁屏测试与提醒记录";
+        settingsItems[6]="诊断日志";
         AlertDialog.Builder builder=new AlertDialog.Builder(this);
         settingsAdapter=new ArrayAdapter<>(builder.getContext(),android.R.layout.simple_list_item_1,settingsItems);
         builder.setTitle("设置").setAdapter(settingsAdapter,(dialog,index)->{
@@ -120,6 +122,7 @@ public class Main extends Activity {
                     exactSettings();
                     break;
                 case 5:testAlert();break;
+                case 6:diagnostics();break;
             }
         }).setOnDismissListener(d->settingsAdapter=null).setNegativeButton("关闭",null).show();
     }
@@ -141,6 +144,23 @@ public class Main extends Activity {
         else try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
             Uri.parse("package:"+getPackageName())));}
         catch(RuntimeException e){Toast.makeText(this,"请在系统特殊应用权限中允许远望使用闹钟和提醒",1).show();}
+    }
+    void diagnostics(){
+        String report=Trace.report(this,update.installedLabel());
+        new AlertDialog.Builder(this).setTitle("诊断日志 · 最近 120 条").setMessage(report)
+            .setPositiveButton("分享日志",(d,i)->{
+                Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT,report).putExtra(Intent.EXTRA_SUBJECT,"远望闹钟诊断");
+                try{startActivity(Intent.createChooser(send,"分享给信任的人"));}
+                catch(ActivityNotFoundException e){Toast.makeText(this,"请改用复制日志",1).show();}
+            })
+            .setNegativeButton("复制日志",(d,i)->getSystemService(ClipboardManager.class)
+                .setPrimaryClip(ClipData.newPlainText("远望诊断",report)))
+            .setNeutralButton("清空",(d,i)->new AlertDialog.Builder(this).setMessage("清空本机诊断日志？")
+                .setPositiveButton("清空",(a,b)->{
+                    Trace.store(this).edit().remove("events").remove("sleep").apply();
+                    Bell.prefs(this).edit().remove("lastAlert").apply();
+                }).setNegativeButton("取消",null).show()).show();
     }
     void testAlert(){
         android.media.AudioManager audio=getSystemService(android.media.AudioManager.class);
