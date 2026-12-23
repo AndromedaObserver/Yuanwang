@@ -162,7 +162,7 @@ public class Main extends Activity {
         int stream=android.media.AudioManager.STREAM_ALARM;
         String message="闹钟音量 "+audio.getStreamVolume(stream)+"/"+audio.getStreamMaxVolume(stream)
             +" · "+soundName()+"\n最近记录  "+Bell.prefs(this).getString("lastAlert","暂无")
-            +"\n\n开始后请熄屏，15 秒后提醒一次。若只在亮屏后收到，请在应用信息中检查耗电管理，允许后台活动。";
+            +"\n\n开始后请熄屏或切到系统分身，15 秒后提醒一次。若只在亮屏后收到，请在应用信息中检查耗电管理，允许后台活动。";
         new AlertDialog.Builder(this).setTitle("锁屏测试与提醒记录").setMessage(message)
             .setNeutralButton("应用信息",(d,i)->{
                 try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -175,7 +175,7 @@ public class Main extends Activity {
                 if(Bell.scheduleExact(this,Bell.TEST,due)){
                     if(Watch.compatibility(this))Bell.protectTest(getApplicationContext(),due);
                     Alarm.record(this,"测试已安排，等待系统触发");
-                    Toast.makeText(this,"请立即锁屏，15 秒后测试",1).show();
+                    Toast.makeText(this,"请锁屏或切到分身，15 秒后测试",1).show();
                 }else Toast.makeText(this,"无法安排测试，请检查闹钟和提醒权限",1).show();
             }).setNegativeButton("关闭",null).show();
     }

@@ -30,6 +30,12 @@ From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup f
 
 From 1.5.1.12, **设置 → 高级设置 → 熄屏兼容模式** is on by default on realme phones. An active timer requests a partial wake lock for up to about 25 minutes after screen-off, releasing it on screen-on, pause or call detection. The lock-screen test requests up to 21 seconds separately. This may increase battery use. Android may still restrict background execution. System alarms remain scheduled beyond the protection window. Expired reminders are skipped even after an entire missed cycle.
 
+## realme System Cloner (experimental)
+
+From 1.5.1.14, install Yuanwang only in the main space. Allow notifications, exact alarms and forwarding of main-space notifications to the clone in System Cloner. Start the repeating timer once. When Android reports the main user in the background and sound is enabled, Yuanwang also posts an alarm notification with the default alarm sound at both break boundaries and during tests. If both sounds play, disable the **系统分身闹钟** notification channel.
+
+Start a test under **设置 → 高级设置 → 锁屏测试与提醒记录** and switch within 15 seconds. Delivery depends on background execution, audio policy and notification forwarding. With automatic reporting enabled, returning to the main space queues diagnostics including switch events and notification submission status.
+
 ## Updates and privacy
 
 Since 1.5.1.11, **设置 → 高级设置 → 自动回传日志** is off by default and intended for the private repository owner. Create a fine-grained token for AndromedaObserver/Yuanwang-Diagnostics only with Issues read/write access. Paste and verify it in the app. The token stays in app-private storage and needs replacement on expiry. Android queues a report after verification, reminders, skipped late alerts and tests. When online, each upload adds the latest 120 events and system status to private issue #1 as a comment. Disabling removes the local token. Delete uploaded comments separately on GitHub.

@@ -29,6 +29,41 @@ final class Alarm {
     private static long expires;
     private static final AudioAttributes attributes=new AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+    private static final String SHARED="clone_alarm";
+    private static final int SHARED_ID=46;
+    private static NotificationManager shared;
+    private static long sharedRestEnd;
+    static boolean sharedRest(long end){return sharedRestEnd!=0 && sharedRestEnd==end;}
+    // The OEM may forward notifications to the active space. Posting does not
+    // establish that the other space received or played the sound.
+    private static void notifyOtherSpace(Context c,int duration,boolean test){
+        if(Trace.foregroundUser(c))return;
+        if(!"realme".equalsIgnoreCase(Build.BRAND)&&!"realme".equalsIgnoreCase(Build.MANUFACTURER))return;
+        try{
+            NotificationManager nm=c.getSystemService(NotificationManager.class);
+            if(!nm.areNotificationsEnabled()){Trace.log(c,"分身提醒未授权通知");return;}
+            NotificationChannel ch=new NotificationChannel(SHARED,"系统分身闹钟",NotificationManager.IMPORTANCE_HIGH);
+            ch.setSound(Settings.System.DEFAULT_ALARM_ALERT_URI,attributes);
+            ch.enableVibration(false);
+            nm.createNotificationChannel(ch);
+            ch=nm.getNotificationChannel(SHARED);
+            if(ch==null||ch.getImportance()==NotificationManager.IMPORTANCE_NONE){
+                Trace.log(c,"分身闹钟通道已关闭");return;
+            }
+            Cycle x=Bell.read(c);
+            boolean rest=x.state==Cycle.REST;
+            String title=test?"远望提醒测试":rest?"休息 5 分钟":"休息结束";
+            Notification n=new Notification.Builder(c,SHARED)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setContentTitle(title).setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setTimeoutAfter(duration).setAutoCancel(true).build();
+            nm.notify(SHARED_ID,n);
+            shared=nm;
+            sharedRestEnd=rest&&!test?x.end:0;
+            Trace.log(c,"已向系统提交通知 分身闹钟 等级="+ch.getImportance()+" 有声音="+(ch.getSound()!=null));
+        }catch(RuntimeException e){Trace.log(c,"分身闹钟通知提交失败");}
+    }
 
     static void channel(Context c){
         NotificationChannel ch=new NotificationChannel(Bell.CHANNEL,"远眺提醒（画面）",NotificationManager.IMPORTANCE_HIGH);
@@ -38,6 +73,10 @@ final class Alarm {
     }
     static void stopPreview(){if(previewing)stop();}
     static void stop(){
+        if(shared!=null){
+            try{shared.cancel(SHARED_ID);}catch(RuntimeException ignored){}
+            shared=null;
+        }
         timer.removeCallbacksAndMessages(null);
         if(backup!=null){backup.release();backup=null;}
         if(focus!=null){
@@ -65,6 +104,9 @@ final class Alarm {
         timer.postDelayed(()->guard(c),200);
     }
     static void play(Context context,boolean preview){
+        play(context,preview,false);
+    }
+    static void play(Context context,boolean preview,boolean test){
         Context c=context.getApplicationContext();
         stop();
         if(!allowed(c)){
@@ -101,6 +143,7 @@ final class Alarm {
         catch(RuntimeException ignored){Trace.log(c,"音频焦点或状态查询失败");}
         if(!preview)record(c,"已触发，准备播放");
         int duration=Cycle.ringMillis(p.getInt("seconds",5));
+        if(!preview)notifyOtherSpace(c,duration,test);
         expires=SystemClock.elapsedRealtime()+4000+duration;
         guard(c);
         timer.postDelayed(()->fallback(c,duration),4000);

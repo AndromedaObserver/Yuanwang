@@ -45,7 +45,19 @@ public class Watch extends Service {
         }catch(RuntimeException e){releaseProtection();Trace.log(this,"无法开启熄屏保护");}
     }
     final BroadcastReceiver screen=new BroadcastReceiver(){
-        public void onReceive(Context c,Intent i){Trace.log(c,"屏幕状态变化");refresh();}
+        public void onReceive(Context c,Intent i){
+            String action=i.getAction();
+            boolean enter=Intent.ACTION_USER_FOREGROUND.equals(action);
+            boolean leave=Intent.ACTION_USER_BACKGROUND.equals(action);
+            Trace.log(c,enter?"切回本系统":leave?"切出本系统":"屏幕状态变化");
+            if(enter||leave)Trace.userSwitched(leave);
+            refresh();
+            if(enter||leave){
+                Cycle current=Bell.read(c);
+                if(current.running())Bell.schedule(c,current);
+                if(enter)ReportJob.queue(c,false);
+            }
+        }
     };
     NotificationManager nm;
     WindowManager wm;
@@ -68,6 +80,8 @@ public class Watch extends Service {
         IntentFilter f=new IntentFilter(Intent.ACTION_SCREEN_OFF);
         f.addAction(Intent.ACTION_SCREEN_ON);
         f.addAction(Intent.ACTION_USER_PRESENT);
+        f.addAction(Intent.ACTION_USER_FOREGROUND);
+        f.addAction(Intent.ACTION_USER_BACKGROUND);
         registerReceiver(screen,f);
         if(Build.VERSION.SDK_INT>=31)listen();
     }
@@ -92,7 +106,7 @@ public class Watch extends Service {
             if(!Cycle.timely(now,due))
                 Alarm.record(this,"测试延迟 "+((now-due)/1000)+" 秒，已跳过");
             else if(!current.running()||current.end-now>16000)
-                Alarm.play(this,false);
+                Alarm.play(this,false,true);
             else Alarm.record(this,"临近正式提醒，跳过测试");
             if(!current.running()){
                 testUntil=SystemClock.elapsedRealtime()+16000;
@@ -136,12 +150,14 @@ public class Watch extends Service {
             && !getSystemService(KeyguardManager.class).isKeyguardLocked();
         Bell.advance(this,x,now);
         protect(x,now);
+        boolean currentUser=Trace.foregroundUser(this);
+        awake=awake&&currentUser;
         long ms=x.remaining(now);
         boolean rest=x.state==REST && !x.held;
         boolean strict=awake && rest && Bell.prefs(this).getBoolean("strict",false) && Settings.canDrawOverlays(this);
         if(strict && !failed)show(ms);
         else hide();
-        if(rest && cover==null){
+        if(rest && cover==null && (currentUser||!Alarm.sharedRest(x.end))){
             if(!alerted){
                 nm.notify(1,message(Bell.CHANNEL,"请看向 6 米以外","放松双眼，倒计时结束后自动继续",ms)
                     .setTimeoutAfter(ms).setAutoCancel(true).build());

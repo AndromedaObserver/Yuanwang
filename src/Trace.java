@@ -10,10 +10,18 @@ import java.text.SimpleDateFormat;
 // Main looper only. Pass fixed event names and numeric status, never intents, URIs or exception text.
 final class Trace {
     static SharedPreferences store(Context c){return c.getSharedPreferences("diagnostics",0);}
+    private static boolean switchedAway;
+    static void userSwitched(boolean away){switchedAway=away;}
+    static boolean foregroundUser(Context c){
+        if(Build.VERSION.SDK_INT<31)return !switchedAway;
+        try{return c.getSystemService(UserManager.class).isUserForeground();}
+        catch(RuntimeException unavailable){return !switchedAway;}
+    }
     static String screen(Context c){
         PowerManager p=c.getSystemService(PowerManager.class);
         return (!p.isInteractive()?"熄屏":c.getSystemService(KeyguardManager.class).isKeyguardLocked()?"锁屏":"解锁")
-            +(p.isDeviceIdleMode()?" idle":"")+(p.isPowerSaveMode()?" 省电":"");
+            +(p.isDeviceIdleMode()?" idle":"")+(p.isPowerSaveMode()?" 省电":"")
+            +(foregroundUser(c)?"":" 后台用户");
     }
     static void log(Context c,String event){
         try{
