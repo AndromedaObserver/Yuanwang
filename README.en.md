@@ -11,7 +11,7 @@
 1. Open **Releases** in this repository and download [**Yuanwang.apk**](https://github.com/AndromedaObserver/Yuanwang/releases/latest/download/Yuanwang.apk) from the latest stable release under **Assets**. Install it over an earlier version to keep your settings.
 2. Allow notifications and tap **开始护眼** (Start). A persistent notification shows the remaining time while the timer runs in the background.
 3. To try a break immediately, tap **立即远眺 5 分钟**. The next cycle starts automatically after the countdown.
-4. Tap **设置** (Settings) in the top right to choose a break mode, adjust sound and vibration, manage system notifications or check for updates.
+4. Tap **设置** (Settings) in the top right to choose a break mode, adjust sound and vibration or check for updates. Open **高级设置** (Advanced) for notifications, screen-off compatibility and diagnostics.
 
 | Mode | What happens | Permission |
 | --- | --- | --- |
@@ -24,17 +24,17 @@ From 1.5.1.6, sound and vibration settings also apply while locked. On unlock, t
 
 From 1.5.1.0, both modes play the system alarm tone for five seconds and vibrate twice when a break starts and when it finishes automatically. Tap **设置 → 铃声与振动** to choose an alarm tone, restore the system default, turn sound or vibration off, select 3, 5 or 10 seconds, or preview the alert. Playback stops when a call is detected. Alarm volume and Do Not Disturb settings may affect playback. The notification channel displays alerts. Manage sound and vibration separately in the app.
 
-Allow exact scheduling in **设置 → 闹钟和提醒** (Alarms & reminders). Android may show the next alarm time. Without this access, deep sleep can delay reminders. A brief CPU wake lock supports playback for up to 16 seconds. Pause the timer if you want a quiet night.
+Allow exact scheduling in **设置 → 高级设置 → 闹钟和提醒** (Alarms & reminders). Android may show the next alarm time. Without this access, deep sleep can delay reminders. A brief CPU wake lock supports playback for up to 16 seconds. Pause the timer if you want a quiet night.
 
-From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup four seconds later. The app skips duplicate alerts and catches up silently when a reminder is more than 15 seconds late. Under **设置 → 锁屏测试与提醒记录**, check alarm volume, start a test and immediately lock the phone. The test runs after 15 seconds without changing the timer. The latest trigger and playback status stay on the device. A playback start does not confirm audible sound.
+From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup four seconds later. The app skips duplicate alerts and catches up silently when a reminder is more than 15 seconds late. Under **设置 → 高级设置 → 锁屏测试与提醒记录**, check alarm volume, start a test and immediately lock the phone. The test runs after 15 seconds without changing the timer. The latest trigger and playback status stay on the device. A playback start does not confirm audible sound.
 
-From 1.5.1.12, **设置 → 熄屏兼容模式** is on by default on realme phones. An active timer requests a partial wake lock for up to about 25 minutes after screen-off, releasing it on screen-on, pause or call detection. The lock-screen test requests up to 21 seconds separately. This may increase battery use. Android may still restrict background execution. System alarms remain scheduled beyond the protection window. Expired reminders are skipped even after an entire missed cycle.
+From 1.5.1.12, **设置 → 高级设置 → 熄屏兼容模式** is on by default on realme phones. An active timer requests a partial wake lock for up to about 25 minutes after screen-off, releasing it on screen-on, pause or call detection. The lock-screen test requests up to 21 seconds separately. This may increase battery use. Android may still restrict background execution. System alarms remain scheduled beyond the protection window. Expired reminders are skipped even after an entire missed cycle.
 
 ## Updates and privacy
 
-Since 1.5.1.11, **设置 → 自动回传日志** is off by default and intended for the private repository owner. Create a fine-grained token for AndromedaObserver/Yuanwang-Diagnostics only with Issues read/write access. Paste and verify it in the app. The token stays in app-private storage and needs replacement on expiry. Android queues a report after verification, reminders, skipped late alerts and tests. When online, each upload adds the latest 120 events and system status to private issue #1 as a comment. Disabling removes the local token. Delete uploaded comments separately on GitHub.
+Since 1.5.1.11, **设置 → 高级设置 → 自动回传日志** is off by default and intended for the private repository owner. Create a fine-grained token for AndromedaObserver/Yuanwang-Diagnostics only with Issues read/write access. Paste and verify it in the app. The token stays in app-private storage and needs replacement on expiry. Android queues a report after verification, reminders, skipped late alerts and tests. When online, each upload adds the latest 120 events and system status to private issue #1 as a comment. Disabling removes the local token. Delete uploaded comments separately on GitHub.
 
-**设置 → 诊断日志** keeps the last 120 events on the device, including timestamps, screen and power states, alarm delays, timer pauses and playback progress. You can preview, copy, share or clear the report. Review it before sharing because timestamps can reveal usage patterns.
+**设置 → 高级设置 → 诊断日志** keeps the last 120 events on the device, including timestamps, screen and power states, alarm delays, timer pauses and playback progress. You can preview, copy, share or clear the report. Review it before sharing because timestamps can reveal usage patterns.
 
 Starting with 1.5.1.3, Yuanwang rechecks the selected version and submits a separate Android installation session for your confirmation. If an older build reports that a higher version is installed, open the versioned APK from GitHub Releases to update in place.
 

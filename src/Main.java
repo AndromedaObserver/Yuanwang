@@ -91,44 +91,20 @@ public class Main extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         getWindow().setStatusBarColor(0xfff5f8f2);getWindow().setNavigationBarColor(0xfff5f8f2);
     }
-    final String[] settingsItems=new String[9];
-    ArrayAdapter<String> settingsAdapter;
+    String updateLabel;
+    PreferencesPage settingsPage;
     void updateSettingsLabel(String text){
-        settingsItems[3]=text;
-        if(settingsAdapter!=null)settingsAdapter.notifyDataSetChanged();
+        updateLabel=text;
+        if(settingsPage!=null)settingsPage.updateAction.setText(text);
     }
     void showSettings(){
-        boolean missingOverlay=Bell.prefs(this).getBoolean("strict",false)&&!Settings.canDrawOverlays(this);
-        settingsItems[0]="休息模式 · "+(missingOverlay?"悬浮窗未授权，暂用温和提醒":strict()?"强制休息":"温和提醒");
-        settingsItems[1]="铃声与振动 · "+soundName();
-        settingsItems[2]="通知设置 · "+(notifications()?"已开启":"未开启");
-        settingsItems[4]="闹钟和提醒 · "+(Bell.exact(this)?"精确定时已开启":"点击允许精确定时");
-        settingsItems[5]="锁屏测试与提醒记录";
-        settingsItems[6]="诊断日志";
-        settingsItems[7]="自动回传日志 · "+(ReportJob.enabled(this)?"已开启":"已关闭");
-        settingsItems[8]="熄屏兼容模式 · "+(Watch.compatibility(this)?"已开启":"已关闭");
-        AlertDialog.Builder builder=new AlertDialog.Builder(this);
-        settingsAdapter=new ArrayAdapter<>(builder.getContext(),android.R.layout.simple_list_item_1,settingsItems);
-        builder.setTitle("设置").setAdapter(settingsAdapter,(dialog,index)->{
-            switch(index){
-                case 0:
-                    new AlertDialog.Builder(this).setTitle("休息模式")
-                        .setSingleChoiceItems(new String[]{"温和提醒","强制休息"},strict()?1:0,(d,i)->{
-                            d.dismiss();setMode(i==1);
-                        }).setNegativeButton("取消",null).show();
-                    break;
-                case 1:soundSettings();break;
-                case 2:notificationSettings();break;
-                case 3:update.manualUpdate();break;
-                case 4:
-                    exactSettings();
-                    break;
-                case 5:testAlert();break;
-                case 6:diagnostics();break;
-                case 7:ReportJob.settings(this);break;
-                case 8:lockSettings();break;
-            }
-        }).setOnDismissListener(d->settingsAdapter=null).setNegativeButton("关闭",null).show();
+        settingsPage=new PreferencesPage(this,false);
+        settingsPage.setOnDismissListener(d->{Alarm.stopPreview();settingsPage=null;});
+        settingsPage.show();
+    }
+    protected void onDestroy(){
+        if(settingsPage!=null)settingsPage.dismiss();
+        super.onDestroy();
     }
     void lockSettings(){
         boolean on=Watch.compatibility(this);
@@ -224,38 +200,16 @@ public class Main extends Activity {
         String tone=Bell.prefs(this).getString("tone","");
         return tone.isEmpty()?"系统闹钟":tone.equals("off")?"静音":"自选铃声";
     }
-    void soundSettings(){
-        SharedPreferences p=Bell.prefs(this);
-        String[] items={"选择闹钟铃声 · "+soundName(),"跟随系统默认闹钟","关闭铃声",
-            "响铃时长 · "+p.getInt("seconds",5)+" 秒","振动 · "+(p.getBoolean("buzz",true)?"已开启":"已关闭"),"试听提醒"};
-        new AlertDialog.Builder(this).setTitle("休息开始与结束提醒").setItems(items,(d,i)->{
-            Alarm.stop();
-            switch(i){
-                case 0:
-                    String old=p.getString("tone","");
-                    Intent picker=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
-                            old.startsWith("content:")?Uri.parse(old):Settings.System.DEFAULT_ALARM_ALERT_URI);
-                    try{startActivityForResult(picker,12);}
-                    catch(RuntimeException e){Toast.makeText(this,"本机无法打开系统铃声选择器",0).show();}
-                    return;
-                case 1:p.edit().remove("tone").apply();break;
-                case 2:p.edit().putString("tone","off").apply();break;
-                case 3:
-                    new AlertDialog.Builder(this).setTitle("响铃时长")
-                        .setItems(new String[]{"3 秒","5 秒（默认）","10 秒"},(dialog,index)->{
-                            p.edit().putInt("seconds",new int[]{3,5,10}[index]).apply();
-                            soundSettings();
-                        }).show();
-                    return;
-                case 4:p.edit().putBoolean("buzz",!p.getBoolean("buzz",true)).apply();break;
-                case 5:Alarm.play(this,true);return;
-            }
-            soundSettings();
-        }).setNegativeButton("完成",null).show();
+    void pickTone(){
+        String old=Bell.prefs(this).getString("tone","");
+        Intent picker=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                old.startsWith("content:")?Uri.parse(old):Settings.System.DEFAULT_ALARM_ALERT_URI);
+        try{startActivityForResult(picker,12);}
+        catch(RuntimeException e){Toast.makeText(this,"本机无法打开系统铃声选择器",0).show();}
     }
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);

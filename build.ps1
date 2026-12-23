@@ -21,7 +21,7 @@ if($Repository -cnotmatch '\A[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_-][A-Za-z0
 Set-Content build/Repository.java ('package cn.yuanwang.eye; final class Repository { static final String NAME="'+$Repository+'"; }') -Encoding ascii
 Invoke-CheckedTool "$b\aapt2.exe" compile --dir res -o build/res.zip
 Invoke-CheckedTool "$b\aapt2.exe" link -I $api --manifest $manifest -o build/base.apk build/res.zip
-Invoke-CheckedTool javac -encoding UTF-8 --release 8 -cp $api -d build/classes build/Repository.java src/Release.java src/Main.java src/Alarm.java src/Bell.java src/Watch.java src/Cycle.java src/Update.java src/UpdateJob.java src/InstallResult.java src/Trace.java src/TraceBuffer.java src/ReportJob.java
+Invoke-CheckedTool javac -encoding UTF-8 --release 8 -cp $api -d build/classes build/Repository.java src/Release.java src/Main.java src/PreferencesPage.java src/Alarm.java src/Bell.java src/Watch.java src/Cycle.java src/Update.java src/UpdateJob.java src/InstallResult.java src/Trace.java src/TraceBuffer.java src/ReportJob.java
 Invoke-CheckedTool jar cf build/classes.jar -C build/classes .
 Invoke-CheckedTool java -cp "$b\lib\d8.jar" com.android.tools.r8.D8 --min-api 26 --lib $api --output build build/classes.jar
 Invoke-CheckedTool jar uf build/base.apk -C build classes.dex LICENSE
