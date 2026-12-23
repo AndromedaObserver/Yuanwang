@@ -28,7 +28,9 @@ Allow exact scheduling in **设置 → 高级设置 → 闹钟和提醒** (Alarm
 
 From 1.5.1.9, exact alarms wake the timer via a broadcast with a backup wakeup four seconds later. The app skips duplicate alerts and catches up silently when a reminder is more than 15 seconds late. Under **设置 → 高级设置 → 锁屏测试与提醒记录**, check alarm volume, start a test and immediately lock the phone. The test runs after 15 seconds without changing the timer. The latest trigger and playback status stay on the device. A playback start does not confirm audible sound.
 
-From 1.5.1.12, **设置 → 高级设置 → 熄屏兼容模式** is on by default on realme phones. An active timer requests a partial wake lock for up to about 25 minutes after screen-off, releasing it on screen-on, pause or call detection. The lock-screen test requests up to 21 seconds separately. This may increase battery use. Android may still restrict background execution. System alarms remain scheduled beyond the protection window. Expired reminders are skipped even after an entire missed cycle.
+From 1.5.1.12, **设置 → 高级设置 → 熄屏兼容模式** is on by default on realme phones. An active timer requests a partial wake lock for up to about 25 minutes after screen-off, releasing it on screen-on, pause or call detection. The 15-second and two-minute tests request up to about 21 and 126 seconds respectively. This may increase battery use. Android may still restrict background execution. System alarms remain scheduled beyond the protection window. Expired reminders are skipped even after an entire missed cycle.
+
+From 1.5.1.16, realme users with an active timer may be prompted once to allow an exemption from battery optimization. You can also use **设置 → 高级设置 → 熄屏兼容模式 → 允许后台**. Confirm in Android and check the status on return. If alerts are still late, allow background activity in the app battery settings and try the two-minute test under **锁屏测试与提醒记录**. Exemption may increase battery use and cannot guarantee delivery.
 
 ## realme System Cloner (experimental)
 

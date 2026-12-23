@@ -14,9 +14,11 @@ import static cn.yuanwang.eye.Cycle.*;
 public class Watch extends Service {
     final Handler h=new Handler(Looper.getMainLooper());
     final Runnable pulse=this::refresh;
+    static boolean realme(){
+        return "realme".equalsIgnoreCase(Build.BRAND)||"realme".equalsIgnoreCase(Build.MANUFACTURER);
+    }
     static boolean compatibility(Context c){
-        return Bell.prefs(c).getBoolean("lockCompat","realme".equalsIgnoreCase(Build.BRAND)
-            ||"realme".equalsIgnoreCase(Build.MANUFACTURER));
+        return Bell.prefs(c).getBoolean("lockCompat",realme());
     }
     long offSince=-1,protectedEnd=-1;
     PowerManager.WakeLock protection;
@@ -173,7 +175,11 @@ public class Watch extends Service {
         }
         if(awake||Build.VERSION.SDK_INT<31)
             h.postDelayed(pulse,x.held?1000:Math.max(1,(ms-1)%1000+1));
-        else if(!x.held)h.postDelayed(pulse,ms);
+        else if(!x.held){
+            // Handler uses uptime. Recheck elapsed time after short sleeps while protected.
+            boolean protectedNow=protection!=null && protection.isHeld();
+            h.postDelayed(pulse,protectedNow?Math.min(ms,5000L):ms);
+        }
     }
     TextView line(LinearLayout box,String text,int size,int color){
         TextView v=new TextView(this);

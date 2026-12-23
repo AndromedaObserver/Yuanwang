@@ -107,20 +107,57 @@ public class Main extends Activity {
         if(settingsPage!=null)settingsPage.dismiss();
         super.onDestroy();
     }
+    boolean exempt(){
+        return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+    }
+    void backgroundAccess(){
+        Intent request=new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:"+getPackageName()));
+        Intent details=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,request.getData());
+        boolean allowed=exempt();
+        Bell.prefs(this).edit().putBoolean("checkPowerReturn",true).apply();
+        if(!allowed){
+            try{startActivity(request);return;}catch(RuntimeException ignored){}
+            try{startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));return;}
+            catch(RuntimeException ignored){}
+        }
+        try{startActivity(details);}
+        catch(RuntimeException e){
+            Bell.prefs(this).edit().remove("checkPowerReturn").apply();
+            Toast.makeText(this,"请长按远望图标，在应用信息中允许后台活动",1).show();
+        }
+    }
+    void checkPowerReturn(){
+        SharedPreferences p=Bell.prefs(this);
+        if(!p.getBoolean("checkPowerReturn",false))return;
+        p.edit().remove("checkPowerReturn").apply();
+        boolean ok=exempt();
+        Trace.log(this,"返回后台设置 电池优化豁免="+ok);
+        ReportJob.queue(this,false);
+        Toast.makeText(this,ok?"已确认电池优化豁免":"电池优化仍生效，请在电池设置中允许远望后台活动",1).show();
+    }
+    void suggestBackground(){
+        SharedPreferences p=Bell.prefs(this);
+        if(!Watch.realme()||p.getBoolean("powerAsked",false)||exempt())return;
+        p.edit().putBoolean("powerAsked",true).apply();
+        new AlertDialog.Builder(this).setTitle("允许远望在后台运行")
+            .setMessage("电池优化可能让锁屏和后台提醒延迟。点「去设置」，在系统提示中允许远望不受电池优化限制。可能增加耗电。")
+            .setPositiveButton("去设置",(d,i)->backgroundAccess())
+            .setNegativeButton("稍后",null).show();
+    }
     void lockSettings(){
         boolean on=Watch.compatibility(this);
-        boolean exempt=getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+        boolean exempt=exempt();
         new AlertDialog.Builder(this).setTitle("熄屏兼容模式")
             .setMessage("计时中熄屏后，最多约 25 分钟保持处理器运行，不点亮屏幕，可能增加耗电。亮屏、暂停或通话时释放。真我手机默认开启。\n\n"
-                +(exempt?"系统电池优化已豁免。":"系统电池优化仍生效。若提醒延迟，请在应用信息的耗电管理中允许后台活动。"))
+                +(exempt?"系统电池优化已豁免。":"系统电池优化仍生效，请点「允许后台」。")
+                +(Watch.realme()?"\n\n真我手机还请检查「设置 → 电池 → 省电设置 → 应用耗电管理 → 远望」，允许后台活动。":""))
             .setPositiveButton(on?"关闭兼容模式":"开启兼容模式",(d,i)->{
                 Bell.prefs(this).edit().putBoolean("lockCompat",!on).apply();
                 Cycle current=Bell.read(this);
                 if(current.running())Bell.sync(this,current);
-            }).setNeutralButton("应用信息",(d,i)->{
-                try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
-                catch(ActivityNotFoundException e){Toast.makeText(this,"请长按远望图标打开应用信息",1).show();}
-            }).setNegativeButton("返回",null).show();
+            }).setNeutralButton(exempt?"应用信息":"允许后台",(d,i)->backgroundAccess())
+            .setNegativeButton("返回",null).show();
     }
     boolean suggestedExact;
     public void onWindowFocusChanged(boolean focused){
@@ -128,7 +165,9 @@ public class Main extends Activity {
         if(focused)suggestExactAlarm();
     }
     void suggestExactAlarm(){
-        if(suggestedExact||x==null||!x.running()||Bell.exact(this)||isFinishing())return;
+        if(x==null||!x.running()||isFinishing())return;
+        if(Bell.exact(this)){suggestBackground();return;}
+        if(suggestedExact)return;
         suggestedExact=true;
         new AlertDialog.Builder(this).setTitle("开启锁屏准时提醒")
             .setMessage("精确定时尚未开启，锁屏后闹钟可能延迟。请在系统中允许远望使用“闹钟和提醒”，返回后会自动重新安排计时。")
@@ -163,22 +202,21 @@ public class Main extends Activity {
         int stream=android.media.AudioManager.STREAM_ALARM;
         String message="闹钟音量 "+audio.getStreamVolume(stream)+"/"+audio.getStreamMaxVolume(stream)
             +" · "+soundName()+"\n最近记录  "+Bell.prefs(this).getString("lastAlert","暂无")
-            +"\n\n开始后请熄屏或切到系统分身，15 秒后提醒一次。若只在亮屏后收到，请在应用信息中检查耗电管理，允许后台活动。";
+            +"\n电池优化："+(exempt()?"已豁免":"未豁免")
+            +"\n\n选好时间后请熄屏、切到其他应用或系统分身。测试只提醒一次，不会改变当前计时。";
         new AlertDialog.Builder(this).setTitle("锁屏测试与提醒记录").setMessage(message)
-            .setNeutralButton("应用信息",(d,i)->{
-                try{startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:"+getPackageName())));}
-                catch(ActivityNotFoundException e){Toast.makeText(this,"请长按远望图标打开应用信息",1).show();}
-            })
-            .setPositiveButton(Bell.exact(this)?"开始测试":"允许精确定时",(d,i)->{
-                if(!Bell.exact(this)){exactSettings();return;}
-                long due=SystemClock.elapsedRealtime()+15000;
-                if(Bell.scheduleExact(this,Bell.TEST,due)){
-                    if(Watch.compatibility(this))Bell.protectTest(getApplicationContext(),due);
-                    Alarm.record(this,"测试已安排，等待系统触发");
-                    Toast.makeText(this,"请锁屏或切到分身，15 秒后测试",1).show();
-                }else Toast.makeText(this,"无法安排测试，请检查闹钟和提醒权限",1).show();
-            }).setNegativeButton("关闭",null).show();
+            .setNeutralButton(exempt()?"应用信息":"允许后台",(d,i)->backgroundAccess())
+            .setPositiveButton("15 秒测试",(d,i)->scheduleTest(15))
+            .setNegativeButton("2 分钟测试",(d,i)->scheduleTest(120)).show();
+    }
+    void scheduleTest(int seconds){
+        if(!Bell.exact(this)){exactSettings();return;}
+        long due=SystemClock.elapsedRealtime()+seconds*1000L;
+        if(Bell.scheduleExact(this,Bell.TEST,due)){
+            if(Watch.compatibility(this))Bell.protectTest(getApplicationContext(),due);
+            Alarm.record(this,seconds+" 秒测试已安排，等待系统触发");
+            Toast.makeText(this,"请熄屏或切到后台，"+seconds+" 秒后测试",1).show();
+        }else Toast.makeText(this,"无法安排测试，请检查闹钟和提醒权限",1).show();
     }
     void setMode(boolean force){
         Bell.prefs(this).edit().putBoolean("strict",force).apply();
@@ -255,6 +293,7 @@ public class Main extends Activity {
     }};
     protected void onResume(){
         super.onResume();
+        checkPowerReturn();
         x=Bell.read(this);
         if(x.running()){Bell.save(this,x);Bell.sync(this,x);}
         paint();handler.removeCallbacks(clock);clock.run();

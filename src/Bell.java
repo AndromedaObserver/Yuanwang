@@ -34,7 +34,8 @@ public class Bell extends BroadcastReceiver {
         PowerManager.WakeLock lock=c.getSystemService(PowerManager.class)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:shortTest");
         lock.setReferenceCounted(false);
-        try{lock.acquire(21000);}catch(RuntimeException e){Trace.log(c,"测试保护不可用");return;}
+        long timeout=Math.max(1,due-SystemClock.elapsedRealtime())+6000;
+        try{lock.acquire(timeout);}catch(RuntimeException e){Trace.log(c,"测试保护不可用");return;}
         new Handler(Looper.getMainLooper()).postDelayed(()->{
             if(prefs(c).getLong("testDue",0)!=due)return;
             try{c.startForegroundService(new Intent(c,Watch.class).setAction(TEST));}
@@ -102,7 +103,7 @@ public class Bell extends BroadcastReceiver {
         if(x.held)Alarm.stop();
         else if(!wasHeld && oldEnd<=now){
             if(x.alertDue(now,oldEnd))Alarm.play(c,false);
-            else Alarm.record(c,"提醒已过期，已校正计时，不补响");
+            else Alarm.record(c,"系统延迟 "+((now-oldEnd)/1000)+" 秒，已校正计时，不补响");
         }
         return true;
     }
