@@ -1,6 +1,9 @@
 package cn.yuanwang.eye;
 
 final class Release {
+    static boolean shouldOffer(int installed,int downloaded,int shown,boolean foreground,boolean manual){
+        return foreground && downloaded>installed && (manual || downloaded!=shown);
+    }
     static boolean needsInstallReport(int installed,String current,int code,String target){
         if(code>0)return installed<code;
         // Upgrades from 1.5.1.6 and earlier carry only the version name.

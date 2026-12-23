@@ -31,7 +31,7 @@ public class UpdateJob extends JobService {
             boolean retry=false;
             try{
                 PackageInfo info=Update.fetch(this,false);
-                if(info!=null)notifyReady(info);
+                if(info!=null)new Handler(Looper.getMainLooper()).post(()->Update.dispatch(this,info,false));
             }catch(IOException e){retry=true;}
             catch(Exception ignored){}
             boolean again=retry;
@@ -45,14 +45,14 @@ public class UpdateJob extends JobService {
         active=null;
         return true;
     }
-    void notifyReady(PackageInfo info){
-        NotificationManager nm=getSystemService(NotificationManager.class);
-        SharedPreferences p=getSharedPreferences("updates",0);
+    static void notifyReady(Context c,PackageInfo info){
+        NotificationManager nm=c.getSystemService(NotificationManager.class);
+        SharedPreferences p=c.getSharedPreferences("updates",0);
         if(!nm.areNotificationsEnabled()||p.getInt("notified",0)>=info.versionCode)return;
         nm.createNotificationChannel(new NotificationChannel("updates","版本更新",NotificationManager.IMPORTANCE_LOW));
-        PendingIntent open=PendingIntent.getActivity(this,ID,new Intent(this,Main.class)
+        PendingIntent open=PendingIntent.getActivity(c,ID,new Intent(c,Main.class)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
-        nm.notify(ID,new Notification.Builder(this,"updates")
+        nm.notify(ID,new Notification.Builder(c,"updates")
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("远望 "+info.versionName+" 已下载")
             .setContentText("轻触打开远望，确认安装更新").setContentIntent(open)

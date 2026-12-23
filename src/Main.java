@@ -103,6 +103,7 @@ public class Main extends Activity {
         settingsPage.show();
     }
     protected void onDestroy(){
+        if(update!=null&&update.prompt!=null)update.prompt.dismiss();
         if(settingsPage!=null)settingsPage.dismiss();
         super.onDestroy();
     }
@@ -259,7 +260,7 @@ public class Main extends Activity {
         paint();handler.removeCallbacks(clock);clock.run();
         update.resume();
     }
-    protected void onPause(){Alarm.stopPreview();handler.removeCallbacks(clock);super.onPause();}
+    protected void onPause(){update.pause();Alarm.stopPreview();handler.removeCallbacks(clock);super.onPause();}
     class Dial extends View {
         Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
         float fraction;

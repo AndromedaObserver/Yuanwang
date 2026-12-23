@@ -20,6 +20,12 @@ final class Update {
     final SharedPreferences prefs;
     final PackageInfo current;
     boolean busy,waiting;
+    // Main thread only. Settings is a dialog, so the activity stays resumed
+    // even while its own window lacks focus.
+    static Update foreground;
+    AlertDialog prompt;
+    int shown,readyCode;
+    void pause(){if(foreground==this)foreground=null;}
     String ready;
     Update(Activity activity,java.util.function.Consumer<String> showStatus){
         a=activity;this.showStatus=showStatus;prefs=a.getSharedPreferences("updates",0);
@@ -38,6 +44,7 @@ final class Update {
     static final class OlderDownload extends IOException {}
     static File apk(Context c){return new File(c.getCacheDir(),"ready.apk");}
     void resume(){
+        foreground=this;
         String error=prefs.getString("installError",null);
         if(error!=null){
             int code=prefs.getInt("errorCode",0);
@@ -60,14 +67,13 @@ final class Update {
         reset();
         File cached=apk(a);
         if(cached.isFile()){
-            try{
-                PackageInfo info=inspect(cached);
-                if(info.versionCode>current.versionCode){
-                    ready=info.versionName;
-                    showStatus.accept("新版 "+ready+" · 点击安装");
-                    return;
-                }
-            }catch(RuntimeException ignored){}
+            PackageInfo info=null;
+            try{info=inspect(cached);}catch(RuntimeException ignored){}
+            if(info!=null&&info.versionCode>current.versionCode){
+                if(error!=null)shown=info.versionCode;
+                downloaded(info,false);
+                return;
+            }
             cached.delete();
         }
         if(error!=null)return;
@@ -108,15 +114,10 @@ final class Update {
                 PackageInfo info=fetch(a,manual);
                 a.runOnUiThread(()->{
                     busy=false;
-                    if(a.isFinishing()||a.isDestroyed())return;
                     if(info!=null){
-                        ready=info.versionName;
-                        showStatus.accept("新版 "+ready+" · 点击安装");
-                        if(a.hasWindowFocus()){
-                            prefs.edit().putInt("notified",info.versionCode).apply();
-                            offer();
-                        }
+                        dispatch(a,info,manual);
                     }else{
+                        if(a.isFinishing()||a.isDestroyed())return;
                         reset();
                         if(manual)toast(installedLabel()+"，已是最新版本");
                     }
@@ -161,8 +162,27 @@ final class Update {
             }
         }finally{c.disconnect();}
     }
+    static void dispatch(Context c,PackageInfo info,boolean manual){
+        Update u=foreground;
+        if(u!=null&&!u.a.isFinishing()&&!u.a.isDestroyed()&&!u.busy&&!u.waiting){
+            u.downloaded(info,manual);
+        }else UpdateJob.notifyReady(c.getApplicationContext(),info);
+    }
+    void downloaded(PackageInfo info,boolean manual){
+        if(info.versionCode<=current.versionCode)return;
+        if(prompt!=null&&prompt.isShowing()&&shown!=info.versionCode)prompt.dismiss();
+        ready=info.versionName;
+        readyCode=info.versionCode;
+        showStatus.accept("新版 "+ready+" · 点击安装");
+        if(Release.shouldOffer(current.versionCode,readyCode,shown,foreground==this,manual))offer();
+    }
     void offer(){
-        new AlertDialog.Builder(a).setTitle("更新到远望 "+ready)
+        if(prompt!=null&&prompt.isShowing())return;
+        if(foreground!=this||a.isFinishing()||a.isDestroyed())return;
+        shown=readyCode;
+        prefs.edit().putInt("notified",shown).apply();
+        a.getSystemService(NotificationManager.class).cancel(UpdateJob.ID);
+        prompt=new AlertDialog.Builder(a).setTitle("更新到远望 "+ready)
             .setMessage(installedLabel()+"\n待安装版本 "+ready+"\n\n新版已下载并通过签名验证。首次更新时，请允许远望安装应用，再按系统提示确认安装。")
             .setNeutralButton("重新下载",(d,i)->{ready=null;check(true);})
             .setNegativeButton("稍后",null).setPositiveButton("安装更新",(d,i)->install()).show();
