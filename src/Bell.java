@@ -30,6 +30,7 @@ public class Bell extends BroadcastReceiver {
     }
     static final String BOUNDARY="cn.yuanwang.eye.BOUNDARY";
     static final String TEST="cn.yuanwang.eye.TEST";
+    static final String FINISH="cn.yuanwang.eye.FINISH";
     static void protectTest(Context c,long due){
         PowerManager.WakeLock lock=c.getSystemService(PowerManager.class)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:shortTest");
@@ -52,6 +53,15 @@ public class Bell extends BroadcastReceiver {
     static void schedule(Context c,Cycle x){
         AlarmManager am=c.getSystemService(AlarmManager.class);
         PendingIntent fire=receiver(c,BOUNDARY);
+        PendingIntent finish=serviceAlarm(c,FINISH);
+        long due=x.restFinish();
+        if(due>0 && exact(c)){
+            long wall=System.currentTimeMillis()+Math.max(1,due-SystemClock.elapsedRealtime());
+            try{
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,openTimer(c)),finish);
+                Trace.log(c,"已设独立休息结束闹钟 剩余ms="+(due-SystemClock.elapsedRealtime()));
+            }catch(SecurityException e){am.cancel(finish);Trace.log(c,"独立结束闹钟被拒");}
+        }else am.cancel(finish);
         if(!x.running()||x.held){am.cancel(fire);am.cancel(serviceAlarm(c,BOUNDARY));return;}
         if(scheduleExact(c,BOUNDARY,x.end))return;
         am.cancel(serviceAlarm(c,BOUNDARY));
@@ -62,10 +72,13 @@ public class Bell extends BroadcastReceiver {
         return PendingIntent.getForegroundService(c,0,new Intent(c,Watch.class).setAction(action),
             PendingIntent.FLAG_IMMUTABLE);
     }
+    static PendingIntent openTimer(Context c){
+        return PendingIntent.getActivity(c,1,new Intent(c,Main.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+    }
     static boolean scheduleExact(Context c,String action,long end){
         if(!exact(c)){Trace.log(c,"无精确定时权限");return false;}
-        PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,Main.class)
-            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent open=openTimer(c);
         long wall=System.currentTimeMillis()+Math.max(1,end-SystemClock.elapsedRealtime());
         try{
             AlarmManager am=c.getSystemService(AlarmManager.class);

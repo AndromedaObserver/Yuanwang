@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.yuanwang.eye" android:versionCode="25" android:versionName="1.5.1.16">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.yuanwang.eye" android:versionCode="26" android:versionName="1.5.1.17">
+ <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>

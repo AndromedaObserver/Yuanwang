@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.media.RingtoneManager;
 import android.os.*;
 import android.provider.Settings;
+import android.provider.AlarmClock;
 import android.view.*;
 import android.widget.*;
 
@@ -78,10 +79,25 @@ public class Main extends Activity {
         });
         other.setOnClickListener(v->{
             x=Bell.read(this);
-            if(x.state==IDLE){x.rest(SystemClock.elapsedRealtime());Alarm.play(this,false);}
+            boolean immediate=x.state==IDLE;
+            if(immediate){x.rest(SystemClock.elapsedRealtime());Alarm.play(this,false);}
             else if(x.state==DUE)x.start(SystemClock.elapsedRealtime());
             else {x.state=IDLE;x.held=false;}
             save();
+            if(immediate&&Bell.prefs(this).getBoolean("clockBackup",false)
+                &&x.state==REST&&!x.held&&!"off".equals(Bell.prefs(this).getString("tone",""))){
+                try{
+                    startActivity(new Intent(AlarmClock.ACTION_SET_TIMER)
+                        .putExtra(AlarmClock.EXTRA_LENGTH,(int)((x.remaining(SystemClock.elapsedRealtime())+999)/1000))
+                        .putExtra(AlarmClock.EXTRA_MESSAGE,"远望 · 休息结束")
+                        .putExtra(AlarmClock.EXTRA_SKIP_UI,true));
+                    Trace.log(this,"已请求时钟倒计时");
+                    return;
+                }catch(RuntimeException e){
+                    Trace.log(this,"时钟倒计时请求失败");
+                    Toast.makeText(this,"无法打开系统时钟，远望将继续计时",1).show();
+                }
+            }
             suggestExactAlarm();
         });
 
@@ -106,6 +122,14 @@ public class Main extends Activity {
         if(update!=null&&update.prompt!=null)update.prompt.dismiss();
         if(settingsPage!=null)settingsPage.dismiss();
         super.onDestroy();
+    }
+    void clockBackupSettings(){
+        SharedPreferences p=Bell.prefs(this);
+        boolean enabled=p.getBoolean("clockBackup",false);
+        new AlertDialog.Builder(this).setTitle("系统时钟备用提醒")
+            .setMessage("点「立即远眺」时，同时请手机时钟设置 5 分钟倒计时。自动循环和静音时不创建。\n\n时钟独立运行，可能和远望同时响铃。它不会跟随远望暂停、通话或结束，需要在时钟里停铃或取消。")
+            .setPositiveButton(enabled?"关闭":"开启",(d,i)->p.edit().putBoolean("clockBackup",!enabled).apply())
+            .setNegativeButton("返回",null).show();
     }
     boolean exempt(){
         return getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());

@@ -95,7 +95,8 @@ public class Watch extends Service {
     }
     public int onStartCommand(Intent intent,int flags,int id){
         String action=intent==null?null:intent.getAction();
-        Trace.log(this,Bell.TEST.equals(action)?"服务收到测试":Bell.BOUNDARY.equals(action)?"备用计时触发":"服务恢复计时");
+        Trace.log(this,Bell.FINISH.equals(action)?"独立休息结束闹钟触发":
+            Bell.TEST.equals(action)?"服务收到测试":Bell.BOUNDARY.equals(action)?"备用计时触发":"服务恢复计时");
         if(Bell.TEST.equals(action)){
             long due=Bell.prefs(this).getLong("testDue",0);
             long now=SystemClock.elapsedRealtime();

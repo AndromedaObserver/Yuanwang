@@ -1,6 +1,24 @@
 package cn.yuanwang.eye;
 public class CycleTest {
  public static void main(String[] args){
+  for(long lag:new long[]{0,1,15000,15001,258722}){
+    Cycle timer=new Cycle();
+    timer.start(100);
+    long startDue=timer.end,finish=timer.restFinish();
+    assert finish==100+Cycle.ROUND;
+    assert timer.tick(finish+lag,false)==1;
+    assert timer.alertDue(finish+lag,startDue)==(lag<=15000);
+    assert timer.tick(finish+lag,false)==0;
+    assert !timer.alertDue(finish+lag,timer.end);
+    timer.rest(100);
+    assert timer.restFinish()==100+Cycle.BREAK;
+    timer.hold(200,true);
+    assert timer.restFinish()==0;
+    timer.hold(300,false);
+    assert timer.restFinish()==200+Cycle.BREAK;
+    timer.state=Cycle.IDLE;
+    assert timer.restFinish()==0;
+  }
   assert Cycle.ringMillis(5)==5000 && Cycle.ringMillis(3)==3000 && Cycle.ringMillis(10)==10000;
   assert Cycle.ringMillis(-1)==5000 && Cycle.ringMillis(999)==5000;
   Cycle x=new Cycle();

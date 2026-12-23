@@ -15,7 +15,7 @@ final class PreferencesPage extends Dialog {
     private final LinearLayout body;
     private final boolean advanced;
     private PreferencesPage details;
-    private TextView hint,tone,preview,notification,exact,compat,upload;
+    private TextView hint,tone,preview,notification,exact,compat,upload,clockBackup;
     TextView updateAction;
     private LinearLayout duration;
     private TextView[] modes,lengths;
@@ -220,6 +220,8 @@ final class PreferencesPage extends Dialog {
         exact=link(alerts,"闹钟和提醒",a::exactSettings);
         divider(alerts);
         compat=link(alerts,"熄屏兼容模式",a::lockSettings);
+        divider(alerts);
+        clockBackup=link(alerts,"系统时钟备用提醒",a::clockBackupSettings);
         LinearLayout check=card("测试与诊断");
         link(check,"锁屏测试与提醒记录",a::testAlert);
         divider(check);
@@ -233,6 +235,7 @@ final class PreferencesPage extends Dialog {
             notification.setText(state(a.notifications()));
             exact.setText(Bell.exact(a)?"已开启":"去授权");
             compat.setText(state(Watch.compatibility(a)));
+            clockBackup.setText(state(prefs.getBoolean("clockBackup",false)));
             upload.setText(state(ReportJob.enabled(a)));
             return;
         }

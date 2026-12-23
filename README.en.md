@@ -32,6 +32,8 @@ From 1.5.1.12, **设置 → 高级设置 → 熄屏兼容模式** is on by defau
 
 From 1.5.1.16, realme users with an active timer may be prompted once to allow an exemption from battery optimization. You can also use **设置 → 高级设置 → 熄屏兼容模式 → 允许后台**. Confirm in Android and check the status on return. If alerts are still late, allow background activity in the app battery settings and try the two-minute test under **锁屏测试与提醒记录**. Exemption may increase battery use and cannot guarantee delivery.
 
+From 1.5.1.17, Yuanwang schedules a separate break-end alarm in advance when exact alarms are allowed. Under **设置 → 高级设置 → 系统时钟备用提醒**, optionally request a five-minute timer from a compatible clock app when tapping **立即远眺**. This is off by default and does not run for automatic cycles or silent mode. Both alerts may sound. The external timer continues during calls, pauses and early stops. Dismiss or cancel it in the clock app.
+
 ## realme System Cloner (experimental)
 
 From 1.5.1.14, install Yuanwang only in the main space. Allow notifications, exact alarms and forwarding of main-space notifications to the clone in System Cloner. Start the repeating timer once. When Android reports the main user in the background and sound is enabled, Yuanwang also posts an alarm notification with the default alarm sound at both break boundaries and during tests. If both sounds play, disable the **系统分身闹钟** notification channel.

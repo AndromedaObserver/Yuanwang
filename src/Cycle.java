@@ -27,7 +27,16 @@ class Cycle {
         return due>0 && now>=due && now-due<=15000;
     }
     boolean alertDue(long now,long previousEnd){
-        return !held && (state==WORK||state==REST) && timely(now,previousEnd);
+        if(held || (state!=WORK && state!=REST))return false;
+        if(timely(now,previousEnd))return true;
+        // The work alarm may have been suspended through the entire break.
+        // Accept only that break's finish, never a reminder from an older round.
+        return state==WORK && previousEnd>0 && end-PERIOD==previousEnd+BREAK
+            && timely(now,end-PERIOD);
+    }
+    long restFinish(){
+        if(held)return 0;
+        return state==WORK?end+BREAK:state==REST?end:0;
     }
     static long protectionMs(long offSince,long now,long end,boolean active){
         if(!active||offSince<0||now<offSince||end<=now)return 0;
