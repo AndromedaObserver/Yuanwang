@@ -1,5 +1,6 @@
 package cn.yuanwang.eye;
 import android.app.*;
+import android.app.job.*;
 import android.content.*;
 import android.os.*;
 import android.media.AudioManager;
@@ -50,7 +51,44 @@ public class Bell extends BroadcastReceiver {
     static boolean exact(Context c){
         return Build.VERSION.SDK_INT<31 || c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     }
+    // Independent of AlarmManager. A job can be delayed or dropped by the OS.
+    public static final class Check extends JobService {
+        static final int START=306, END=307;
+        static void plan(Context c,Cycle x,boolean finish){
+            int id=finish?END:START;
+            long due=x.checkDue(finish);
+            try{
+                JobScheduler jobs=c.getSystemService(JobScheduler.class);
+                JobInfo old=jobs.getPendingJob(id);
+                if(due<=0){
+                    if(old!=null)jobs.cancel(id);
+                    return;
+                }
+                if(old!=null && old.getExtras().getLong("due")==due)return;
+                PersistableBundle data=new PersistableBundle();
+                data.putLong("due",due);
+                long wait=Math.max(0,due-SystemClock.elapsedRealtime());
+                JobInfo job=new JobInfo.Builder(id,new ComponentName(c,Check.class))
+                    .setExtras(data).setMinimumLatency(wait+1000).setOverrideDeadline(wait+5000).build();
+                if(jobs.schedule(job)!=JobScheduler.RESULT_SUCCESS)Trace.log(c,"后台检查安排失败 "+id);
+            }catch(RuntimeException e){Trace.log(c,"后台检查不可用 "+id);}
+        }
+        public boolean onStartJob(JobParameters p){
+            Cycle x=read(this);
+            long due=p.getExtras().getLong("due"),now=SystemClock.elapsedRealtime();
+            if(!x.acceptsCheck(p.getJobId()==END,due,now))return false;
+            Trace.log(this,"后台检查 "+p.getJobId()+" 延迟ms="+(now-due));
+            if(advance(this,x,now)){
+                try{startForegroundService(new Intent(this,Watch.class));}
+                catch(IllegalStateException denied){Trace.log(this,"后台检查恢复服务受限");}
+            }
+            return false;
+        }
+        public boolean onStopJob(JobParameters p){return false;}
+    }
     static void schedule(Context c,Cycle x){
+        Check.plan(c,x,false);
+        Check.plan(c,x,true);
         AlarmManager am=c.getSystemService(AlarmManager.class);
         PendingIntent fire=receiver(c,BOUNDARY);
         PendingIntent finish=serviceAlarm(c,FINISH);
@@ -63,7 +101,7 @@ public class Bell extends BroadcastReceiver {
             }catch(SecurityException e){am.cancel(finish);Trace.log(c,"独立结束闹钟被拒");}
         }else am.cancel(finish);
         if(!x.running()||x.held){am.cancel(fire);am.cancel(serviceAlarm(c,BOUNDARY));return;}
-        if(scheduleExact(c,BOUNDARY,x.end))return;
+        if(scheduleExact(c,BOUNDARY,x.end,x.state==Cycle.WORK))return;
         am.cancel(serviceAlarm(c,BOUNDARY));
         am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.end,fire);
         Trace.log(c,"非精确定时 剩余ms="+(x.end-SystemClock.elapsedRealtime()));
@@ -77,17 +115,22 @@ public class Bell extends BroadcastReceiver {
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
     }
     static boolean scheduleExact(Context c,String action,long end){
+        return scheduleExact(c,action,end,false);
+    }
+    static boolean scheduleExact(Context c,String action,long end,boolean direct){
         if(!exact(c)){Trace.log(c,"无精确定时权限");return false;}
         PendingIntent open=openTimer(c);
         long wall=System.currentTimeMillis()+Math.max(1,end-SystemClock.elapsedRealtime());
         try{
             AlarmManager am=c.getSystemService(AlarmManager.class);
-            am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,open),receiver(c,action));
+            PendingIntent broadcast=receiver(c,action), service=serviceAlarm(c,action);
+            // At break start, deliver directly to Watch. FINISH already targets Watch at break end.
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,open),direct?service:broadcast);
             Trace.log(c,(TEST.equals(action)?"测试":"计时")+" 已设闹钟 剩余ms="+(end-SystemClock.elapsedRealtime()));
             if(TEST.equals(action))prefs(c).edit().putLong("testDue",end).apply();
             // A different clock and delivery path cover a missed broadcast.
             try{am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                end+4000,serviceAlarm(c,action));}catch(SecurityException ignored){Trace.log(c,"备用定时被拒");}
+                end+4000,direct?broadcast:service);}catch(SecurityException ignored){Trace.log(c,"备用定时被拒");}
             return true;
         }catch(SecurityException denied){Trace.log(c,"闹钟调度被拒");return false;}
     }

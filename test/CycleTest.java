@@ -1,6 +1,30 @@
 package cn.yuanwang.eye;
 public class CycleTest {
  public static void main(String[] args){
+  for(boolean skipStart:new boolean[]{false,true}){
+    Cycle t=new Cycle();
+    t.start(100);
+    long start=t.checkDue(false),finish=t.checkDue(true);
+    assert start==100+Cycle.PERIOD && finish==100+Cycle.ROUND;
+    assert !t.acceptsCheck(false,start,start-1);
+    if(!skipStart){
+      assert t.acceptsCheck(false,start,start+5000);
+      t.tick(start+5000,false);
+      assert t.alertDue(start+5000,start);
+      assert !t.acceptsCheck(false,start,start+5001);
+    }
+    long old=t.end;
+    assert t.acceptsCheck(true,finish,finish+5000);
+    assert t.tick(finish+5000,false)==1 && t.alertDue(finish+5000,old);
+    assert !t.acceptsCheck(true,finish,finish+5001);
+    long next=t.checkDue(false);
+    t.hold(finish+6000,true);
+    assert !t.acceptsCheck(false,next,next) && t.checkDue(true)==0;
+    t.hold(finish+7000,false);
+    assert !t.acceptsCheck(false,next,next+1000);
+    t.pause(finish+8000);
+    assert t.checkDue(false)==0 && t.checkDue(true)==0;
+  }
   for(long lag:new long[]{0,1,15000,15001,258722}){
     Cycle timer=new Cycle();
     timer.start(100);

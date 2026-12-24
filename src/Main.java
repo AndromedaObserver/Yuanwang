@@ -315,6 +315,14 @@ public class Main extends Activity {
         else refresh();
         if(x.running())handler.postDelayed(this,500);
     }};
+    protected void onStart(){
+        super.onStart();
+        Trace.log(this,"远望界面可见");
+    }
+    protected void onStop(){
+        Trace.log(this,"远望界面离开");
+        super.onStop();
+    }
     protected void onResume(){
         super.onResume();
         checkPowerReturn();

@@ -34,6 +34,8 @@ From 1.5.1.16, realme users with an active timer may be prompted once to allow a
 
 From 1.5.1.17, Yuanwang schedules a separate break-end alarm in advance when exact alarms are allowed. Under **设置 → 高级设置 → 系统时钟备用提醒**, optionally request a five-minute timer from a compatible clock app when tapping **立即远眺**. This is off by default and does not run for automatic cycles or silent mode. Both alerts may sound. The external timer continues during calls, pauses and early stops. Dismiss or cancel it in the clock app.
 
+From 1.5.1.18, alarms can reach the timer service directly at both ends of an automatic break. Android background jobs also check both deadlines automatically. Duplicate alerts are ignored. Alerts over 15 seconds late only advance the timer. Android can delay both alarms and jobs. Diagnostics record when Yuanwang becomes visible or hidden and when timer callbacks run late, without identifying other apps.
+
 ## realme System Cloner (experimental)
 
 From 1.5.1.14, install Yuanwang only in the main space. Allow notifications, exact alarms and forwarding of main-space notifications to the clone in System Cloner. Start the repeating timer once. When Android reports the main user in the background and sound is enabled, Yuanwang also posts an alarm notification with the default alarm sound at both break boundaries and during tests. If both sounds play, disable the **系统分身闹钟** notification channel.

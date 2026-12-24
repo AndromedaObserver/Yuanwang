@@ -38,6 +38,13 @@ class Cycle {
         if(held)return 0;
         return state==WORK?end+BREAK:state==REST?end:0;
     }
+    long checkDue(boolean finish){
+        if(finish)return restFinish();
+        return !held && state==WORK?end:0;
+    }
+    boolean acceptsCheck(boolean finish,long due,long now){
+        return due>0 && now>=due && due==checkDue(finish);
+    }
     static long protectionMs(long offSince,long now,long end,boolean active){
         if(!active||offSince<0||now<offSince||end<=now)return 0;
         return Math.max(0,Math.min(ROUND+15000-(now-offSince),end-now+5000));

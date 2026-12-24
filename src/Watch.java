@@ -13,7 +13,12 @@ import static cn.yuanwang.eye.Cycle.*;
 
 public class Watch extends Service {
     final Handler h=new Handler(Looper.getMainLooper());
+    long nextPulse;
     final Runnable pulse=this::refresh;
+    void postPulse(long delay){
+        nextPulse=SystemClock.elapsedRealtime()+delay;
+        h.postDelayed(pulse,delay);
+    }
     static boolean realme(){
         return "realme".equalsIgnoreCase(Build.BRAND)||"realme".equalsIgnoreCase(Build.MANUFACTURER);
     }
@@ -96,7 +101,7 @@ public class Watch extends Service {
     public int onStartCommand(Intent intent,int flags,int id){
         String action=intent==null?null:intent.getAction();
         Trace.log(this,Bell.FINISH.equals(action)?"独立休息结束闹钟触发":
-            Bell.TEST.equals(action)?"服务收到测试":Bell.BOUNDARY.equals(action)?"备用计时触发":"服务恢复计时");
+            Bell.TEST.equals(action)?"服务收到测试":Bell.BOUNDARY.equals(action)?"计时服务闹钟触发":"服务恢复计时");
         if(Bell.TEST.equals(action)){
             long due=Bell.prefs(this).getLong("testDue",0);
             long now=SystemClock.elapsedRealtime();
@@ -139,6 +144,9 @@ public class Watch extends Service {
     }
     void refresh(){
         h.removeCallbacks(pulse);
+        long late=SystemClock.elapsedRealtime()-nextPulse;
+        if(nextPulse!=0 && late>10000)Trace.log(this,"计时服务刷新延迟ms="+late);
+        nextPulse=0;
         Cycle x=Bell.read(this);
         if(!x.running()){
             releaseProtection();
@@ -175,11 +183,11 @@ public class Watch extends Service {
             last=key;
         }
         if(awake||Build.VERSION.SDK_INT<31)
-            h.postDelayed(pulse,x.held?1000:Math.max(1,(ms-1)%1000+1));
+            postPulse(x.held?1000:Math.max(1,(ms-1)%1000+1));
         else if(!x.held){
             // Handler uses uptime. Recheck elapsed time after short sleeps while protected.
             boolean protectedNow=protection!=null && protection.isHeld();
-            h.postDelayed(pulse,protectedNow?Math.min(ms,5000L):ms);
+            postPulse(protectedNow?Math.min(ms,5000L):ms);
         }
     }
     TextView line(LinearLayout box,String text,int size,int color){
