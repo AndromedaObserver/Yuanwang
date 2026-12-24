@@ -80,11 +80,11 @@ public class Main extends Activity {
         other.setOnClickListener(v->{
             x=Bell.read(this);
             boolean immediate=x.state==IDLE;
-            if(immediate){x.rest(SystemClock.elapsedRealtime());Alarm.play(this,false);}
+            if(immediate){x.rest(SystemClock.elapsedRealtime());if(!SystemClockAlarms.enabled(this))Alarm.play(this,false);}
             else if(x.state==DUE)x.start(SystemClock.elapsedRealtime());
             else {x.state=IDLE;x.held=false;}
             save();
-            if(immediate&&Bell.prefs(this).getBoolean("clockBackup",false)
+            if(immediate&&!SystemClockAlarms.enabled(this)&&Bell.prefs(this).getBoolean("clockBackup",false)
                 &&x.state==REST&&!x.held&&!"off".equals(Bell.prefs(this).getString("tone",""))){
                 try{
                     startActivity(new Intent(AlarmClock.ACTION_SET_TIMER)
@@ -123,7 +123,33 @@ public class Main extends Activity {
         if(settingsPage!=null)settingsPage.dismiss();
         super.onDestroy();
     }
+    void systemAlarmSettings(){
+        Alarm.stopPreview();
+        boolean on=SystemClockAlarms.enabled(this);
+        boolean limited=Build.VERSION.SDK_INT>=29&&!Settings.canDrawOverlays(this);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("系统闹钟模式")
+            .setMessage("每轮提前请手机时钟设置休息开始、结束两个闹钟，按整分钟向后取整。使用系统闹钟铃声，需手动停铃。\n\n暂停、通话、静音或关闭模式不会撤回已请求的闹钟，请在时钟中取消。系统可能拦截请求，请核对时钟列表。"
+                +(limited?"\n\n未允许悬浮窗，后台新一轮暂由远望提醒。":"")
+                +(on?SystemClockAlarms.status(this):""))
+            .setPositiveButton(on?"关闭模式":"开启模式",(d,i)->{
+                if(!on && SystemClockAlarms.silent(this)){
+                    Toast.makeText(this,"请先在闹钟铃声中取消静音",1).show();
+                    return;
+                }
+                SharedPreferences.Editor edit=Bell.prefs(this).edit().putBoolean(SystemClockAlarms.MODE,!on);
+                if(!on)edit.putBoolean("clockBackup",false);
+                edit.apply();
+                if(on)SystemClockAlarms.clear(this);
+                else SystemClockAlarms.plan(this,Bell.read(this));
+            }).setNegativeButton("返回",null);
+        if(limited)dialog.setNeutralButton("悬浮窗权限",(d,i)->overlaySettings());
+        dialog.show();
+    }
     void clockBackupSettings(){
+        if(SystemClockAlarms.enabled(this)){
+            Toast.makeText(this,"系统闹钟模式已接管，请先关闭该模式",1).show();
+            return;
+        }
         SharedPreferences p=Bell.prefs(this);
         boolean enabled=p.getBoolean("clockBackup",false);
         new AlertDialog.Builder(this).setTitle("系统时钟备用提醒")
@@ -244,14 +270,15 @@ public class Main extends Activity {
     }
     void setMode(boolean force){
         Bell.prefs(this).edit().putBoolean("strict",force).apply();
-        if(force && !Settings.canDrawOverlays(this)){
-            try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:"+getPackageName())));}
-            catch(ActivityNotFoundException e){Toast.makeText(this,"请在设置中允许远望显示在其他应用上层",1).show();}
-        }
+        if(force && !Settings.canDrawOverlays(this))overlaySettings();
         x=Bell.read(this);
         Bell.sync(this,x);
         paint();
+    }
+    void overlaySettings(){
+        try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:"+getPackageName())));}
+        catch(ActivityNotFoundException e){Toast.makeText(this,"请在设置中允许远望显示在其他应用上层",1).show();}
     }
     void notificationSettings(){
         try{
@@ -290,7 +317,11 @@ public class Main extends Activity {
         return n.areNotificationsEnabled() && channel!=null && channel.getImportance()!=0;
     }
     boolean strict(){return Bell.prefs(this).getBoolean("strict",false)&&Settings.canDrawOverlays(this);}
-    void save(){Bell.save(this,x);Bell.sync(this,x);paint();handler.removeCallbacks(clock);handler.post(clock);}
+    void save(){
+        Bell.save(this,x);Bell.sync(this,x);paint();handler.removeCallbacks(clock);handler.post(clock);
+        if(x.running())SystemClockAlarms.plan(this,x);
+        else SystemClockAlarms.warn(this);
+    }
     void paint(){
         int s=x.state;
         status.setText(new String[]{"准备开始","距离下次远眺","已暂停","该休息了","请看向远方"}[s]);
@@ -317,9 +348,11 @@ public class Main extends Activity {
     }};
     protected void onStart(){
         super.onStart();
+        SystemClockAlarms.visible=true;
         Trace.log(this,"远望界面可见");
     }
     protected void onStop(){
+        SystemClockAlarms.visible=false;
         Trace.log(this,"远望界面离开");
         super.onStop();
     }
@@ -329,6 +362,7 @@ public class Main extends Activity {
         x=Bell.read(this);
         if(x.running()){Bell.save(this,x);Bell.sync(this,x);}
         paint();handler.removeCallbacks(clock);clock.run();
+        SystemClockAlarms.plan(this,x);
         update.resume();
     }
     protected void onPause(){update.pause();Alarm.stopPreview();handler.removeCallbacks(clock);super.onPause();}

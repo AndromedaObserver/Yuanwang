@@ -23,6 +23,13 @@ class Cycle {
         held=blocked;
     }
     static final long ROUND=PERIOD+BREAK;
+    static long clockMinute(long wall,long now,long due){
+        if(due-now<15000 || due-now>ROUND)return 0;
+        return ((wall+(due-now)+59999)/60000)*60000;
+    }
+    static boolean sameRequest(long due,int boot,long requested,int savedBoot){
+        return due>0 && boot>=0 && boot==savedBoot && due==requested;
+    }
     static boolean timely(long now,long due){
         return due>0 && now>=due && now-due<=15000;
     }

@@ -158,9 +158,17 @@ public class Bell extends BroadcastReceiver {
         schedule(c,x);
         if(x.held)Alarm.stop();
         else if(!wasHeld && oldEnd<=now){
-            if(x.alertDue(now,oldEnd))Alarm.play(c,false);
+            if(x.alertDue(now,oldEnd)){
+                boolean finish=x.state==Cycle.WORK;
+                long due=x.end-(finish?Cycle.PERIOD:Cycle.BREAK);
+                if(SystemClockAlarms.enabled(c) && SystemClockAlarms.requested(c,finish,due))
+                    Alarm.record(c,"本次已请求系统时钟，远望不重复响铃");
+                else Alarm.play(c,false);
+            }
             else Alarm.record(c,"系统延迟 "+((now-oldEnd)/1000)+" 秒，已校正计时，不补响");
         }
+        if(x.held)SystemClockAlarms.warn(c);
+        else SystemClockAlarms.plan(c,x);
         return true;
     }
     static void sync(Context c,Cycle x){

@@ -15,7 +15,7 @@ final class PreferencesPage extends Dialog {
     private final LinearLayout body;
     private final boolean advanced;
     private PreferencesPage details;
-    private TextView hint,tone,preview,notification,exact,compat,upload,clockBackup;
+    private TextView hint,tone,preview,notification,exact,compat,upload,clockBackup,systemAlarms;
     TextView updateAction;
     private LinearLayout duration;
     private TextView[] modes,lengths;
@@ -173,6 +173,7 @@ final class PreferencesPage extends Dialog {
         preview.setMinHeight(dp(48));preview.setMinWidth(dp(72));
         action(preview,()->Alarm.play(a,true));
         top.addView(preview);
+        systemAlarms=link(sound,"系统闹钟模式",a::systemAlarmSettings);
         tone=link(sound,"闹钟铃声",this::chooseTone);
         duration=column();
         sound.addView(duration,-1,-2);
@@ -210,6 +211,8 @@ final class PreferencesPage extends Dialog {
             .setItems(new String[]{"跟随系统闹钟","选择其他铃声","静音"},(d,i)->{
                 if(i==1){a.pickTone();return;}
                 prefs.edit().putString("tone",i==0?"":"off").apply();
+                if(i==2)SystemClockAlarms.warn(a);
+                else SystemClockAlarms.plan(a,Bell.read(a));
                 refresh();
             }).setNegativeButton("取消",null).show();
     }
@@ -249,10 +252,12 @@ final class PreferencesPage extends Dialog {
         hint.setOnClickListener(missing?v->a.setMode(true):null);
         hint.setClickable(missing);
         hint.setFocusable(missing);
-        tone.setText(a.soundName());
+        boolean system=SystemClockAlarms.enabled(a);
+        systemAlarms.setText(state(system));
+        tone.setText((system?"备用 · ":"")+a.soundName());
         boolean silent="off".equals(prefs.getString("tone",""));
         preview.setVisibility(silent?View.GONE:View.VISIBLE);
-        duration.setVisibility(silent?View.GONE:View.VISIBLE);
+        duration.setVisibility(silent||system?View.GONE:View.VISIBLE);
         for(int i=0;i<seconds.length;i++)select(lengths[i],seconds[i]==prefs.getInt("seconds",5));
     }
 }

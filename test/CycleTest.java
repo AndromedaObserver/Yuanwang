@@ -1,6 +1,25 @@
 package cn.yuanwang.eye;
 public class CycleTest {
  public static void main(String[] args){
+  long wall=23*3600000L+45*60000L+12345,base=10000L,day=86400000L;
+  Cycle plan=new Cycle();
+  plan.start(base);
+  long first=Cycle.clockMinute(wall,base,plan.checkDue(false));
+  long second=Cycle.clockMinute(wall,base,plan.checkDue(true));
+  assert first==day+6*60000 && second-first==Cycle.BREAK;
+  assert Cycle.clockMinute(wall-12345,base,plan.end)==day+5*60000;
+  assert Cycle.clockMinute(wall,base,base+14999)==0;
+  assert Cycle.clockMinute(wall,base,0)==0;
+  long saved=plan.end;
+  assert Cycle.sameRequest(plan.end,3,saved,3);
+  assert !Cycle.sameRequest(plan.end,4,saved,3);
+  assert !Cycle.sameRequest(0,3,0,3);
+  plan.pause(base+60000);
+  assert plan.checkDue(false)==0 && plan.checkDue(true)==0;
+  plan.start(base+120000);
+  assert !Cycle.sameRequest(plan.end,3,saved,3);
+  plan.rest(base);
+  assert plan.checkDue(false)==0 && plan.checkDue(true)==base+Cycle.BREAK;
   for(boolean skipStart:new boolean[]{false,true}){
     Cycle t=new Cycle();
     t.start(100);

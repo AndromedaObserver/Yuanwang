@@ -36,6 +36,14 @@ From 1.5.1.17, Yuanwang schedules a separate break-end alarm in advance when exa
 
 From 1.5.1.18, alarms can reach the timer service directly at both ends of an automatic break. Android background jobs also check both deadlines automatically. Duplicate alerts are ignored. Alerts over 15 seconds late only advance the timer. Android can delay both alarms and jobs. Diagnostics record when Yuanwang becomes visible or hidden and when timer callbacks run late, without identifying other apps.
 
+## System clock mode (optional, 1.5.1.19)
+
+Enable **设置 → 铃声与振动 → 系统闹钟模式**. Start a cycle and check the built-in clock for “远望 · 开始休息” and “远望 · 休息结束”. Times round up to the next whole minute. Immediate breaks request only the end alarm. The clock controls sound and duration and may require manual dismissal. This mode switches off the older backup timer.
+
+Yuanwang tries again each round. On Android 10 and later without overlay access, new background rounds use local alerts until you return. Silent mode skips new requests. Explicit failures and deadlines less than 15 seconds away retain local handling. A sent request suppresses the corresponding local alert. Android may silently block it, so “已请求” does not guarantee creation. If automatic diagnostics are enabled, a request also queues a report.
+
+**Pausing, stopping, taking a call, muting or disabling this mode cannot cancel existing clock alarms.** Remove unwanted Yuanwang alarms in the clock to avoid duplicates after resuming or switching modes.
+
 ## realme System Cloner (experimental)
 
 From 1.5.1.14, install Yuanwang only in the main space. Allow notifications, exact alarms and forwarding of main-space notifications to the clone in System Cloner. Start the repeating timer once. When Android reports the main user in the background and sound is enabled, Yuanwang also posts an alarm notification with the default alarm sound at both break boundaries and during tests. If both sounds play, disable the **系统分身闹钟** notification channel.
