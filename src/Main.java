@@ -15,7 +15,7 @@ import static cn.yuanwang.eye.Cycle.*;
 
 public class Main extends Activity {
     Cycle x;
-    TextView count,status,time,primary,other;
+    TextView count,status,time,primary,other,summary;
     Dial dial;
     Update update;
     Handler handler=new Handler(Looper.getMainLooper());
@@ -63,7 +63,7 @@ public class Main extends Activity {
         status=label(face,"",15,green,32);
         time=label(face,"",Math.min(58,side/dp(5)),dark,78);
         time.setTypeface(Typeface.create("sans-serif-medium",0));
-        label(box,"每 20 分钟休息 5 分钟，远眺 6 米外",15,muted,66);
+        summary=label(box,"",15,muted,66);
         primary=label(box,"",18,Color.WHITE,56);round(primary,green);
         other=label(box,"",16,green,54);
         primary.setOnClickListener(v->{
@@ -153,7 +153,7 @@ public class Main extends Activity {
         SharedPreferences p=Bell.prefs(this);
         boolean enabled=p.getBoolean("clockBackup",false);
         new AlertDialog.Builder(this).setTitle("系统时钟备用提醒")
-            .setMessage("点「立即远眺」时，同时请手机时钟设置 5 分钟倒计时。自动循环和静音时不创建。\n\n时钟独立运行，可能和远望同时响铃。它不会跟随远望暂停、通话或结束，需要在时钟里停铃或取消。")
+            .setMessage("点「立即远眺」时，同时请手机时钟按休息时长设置倒计时。自动循环和静音时不创建。\n\n时钟独立运行，可能和远望同时响铃。它不会跟随远望暂停、通话或结束，需要在时钟里停铃或取消。")
             .setPositiveButton(enabled?"关闭":"开启",(d,i)->p.edit().putBoolean("clockBackup",!enabled).apply())
             .setNegativeButton("返回",null).show();
     }
@@ -327,7 +327,8 @@ public class Main extends Activity {
         status.setText(new String[]{"准备开始","距离下次远眺","已暂停","该休息了","请看向远方"}[s]);
         primary.setText(new String[]{"开始护眼","暂停计时","继续计时","开始远眺","休息结束后自动继续"}[s]);
         primary.setEnabled(s!=REST);
-        other.setText(s==IDLE?"立即远眺 5 分钟":s==DUE?"跳过，开始下一轮":"结束本轮");
+        summary.setText("每 "+(x.work/60000)+" 分钟休息 "+(x.restMs/60000)+" 分钟，远眺 6 米外");
+        other.setText(s==IDLE?"立即远眺 "+(x.restMs/60000)+" 分钟":s==DUE?"跳过，开始下一轮":"结束本轮");
         count.setText("今日已完成  "+Bell.prefs(this).getInt(Bell.today(),0)+"  次远眺");
         if(x.held)status.setText("自动暂停中");
         getWindow().getDecorView().setKeepScreenOn(s==REST&&!x.held);
@@ -336,13 +337,13 @@ public class Main extends Activity {
     void refresh(){
         long ms=x.remaining(SystemClock.elapsedRealtime());
         time.setText(countdown(ms));
-        dial.fraction=(float)ms/(x.state==REST?BREAK:PERIOD);dial.invalidate();
+        dial.fraction=(float)ms/(x.state==REST?x.restMs:x.work);dial.invalidate();
     }
     Runnable clock=new Runnable(){public void run(){
         Cycle old=x;
         x=Bell.read(Main.this);
         if(x.running()&&Bell.advance(Main.this,x,SystemClock.elapsedRealtime()))Bell.sync(Main.this,x);
-        if(old.state!=x.state||old.held!=x.held||old.end!=x.end)paint();
+        if(old.state!=x.state||old.held!=x.held||old.end!=x.end||old.work!=x.work||old.restMs!=x.restMs)paint();
         else refresh();
         if(x.running())handler.postDelayed(this,500);
     }};

@@ -52,7 +52,7 @@ final class Alarm {
             }
             Cycle x=Bell.read(c);
             boolean rest=x.state==Cycle.REST;
-            String title=test?"远望提醒测试":rest?"休息 5 分钟":"休息结束";
+            String title=test?"远望提醒测试":rest?"休息 "+(x.restMs/60000)+" 分钟":"休息结束";
             Notification n=new Notification.Builder(c,SHARED)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                 .setCategory(Notification.CATEGORY_ALARM)

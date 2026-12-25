@@ -16,6 +16,7 @@ final class PreferencesPage extends Dialog {
     private final boolean advanced;
     private PreferencesPage details;
     private TextView hint,tone,preview,notification,exact,compat,upload,clockBackup,systemAlarms;
+    private TextView timing;
     TextView updateAction;
     private LinearLayout duration;
     private TextView[] modes,lengths;
@@ -158,7 +159,59 @@ final class PreferencesPage extends Dialog {
         button.setTextColor(active?Color.WHITE:a.green);
         button.setBackground(active?shape(a.green,14):null);
     }
+    private EditText minuteInput(LinearLayout parent,String title,long ms){
+        LinearLayout group=column();
+        group.setPadding(dp(6),0,dp(6),0);
+        expand(parent,group);
+        TextView name=text(title,15,a.dark,true);
+        name.setGravity(Gravity.CENTER);
+        group.addView(name,-1,dp(38));
+        EditText value=new EditText(a);
+        value.setSingleLine();
+        value.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        value.setSelectAllOnFocus(true);
+        value.setGravity(Gravity.CENTER);
+        value.setTextSize(26);value.setTextColor(a.green);
+        value.setBackground(shape(MINT,14));
+        value.setText(Long.toString(ms/60000));
+        value.setContentDescription(title+"，分钟");
+        group.addView(value,-1,dp(60));
+        return value;
+    }
+    private int readMinutes(EditText field){
+        int value=0;
+        try{value=Cycle.minutes(Integer.parseInt(field.getText().toString().trim()),0);}
+        catch(NumberFormatException ignored){}
+        if(value==0){field.requestFocus();field.setError("请输入 1–99 的整数");}
+        return value;
+    }
+    private void editTiming(){
+        Cycle current=Bell.read(a);
+        LinearLayout box=column();
+        box.setPadding(dp(16),dp(10),dp(16),0);
+        LinearLayout inputs=row(box);
+        EditText work=minuteInput(inputs,"专注时长",current.nextWork);
+        EditText rest=minuteInput(inputs,"休息时长",current.nextRest);
+        TextView note=text("单位为分钟，可填 1–99。计时中或暂停时修改，下一轮生效。",14,a.muted,false);
+        note.setPadding(dp(6),dp(14),dp(6),dp(4));box.addView(note);
+        AlertDialog dialog=new AlertDialog.Builder(a).setTitle("计时时长").setView(box)
+            .setNegativeButton("取消",null).setNeutralButton("恢复默认",null)
+            .setPositiveButton("保存",null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+            work.setText("20");rest.setText("5");work.setError(null);rest.setError(null);
+        });
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            int focus=readMinutes(work);if(focus==0)return;
+            int pause=readMinutes(rest);if(pause==0)return;
+            prefs.edit().putInt("workMinutes",focus).putInt("restMinutes",pause).apply();
+            a.x=Bell.read(a);
+            a.paint();refresh();dialog.dismiss();
+            Toast.makeText(a,a.x.pending()?"已保存，下一轮生效":"计时时长已保存",Toast.LENGTH_SHORT).show();
+        });
+    }
     private void buildMain(){
+        timing=link(card(null),"计时时长",this::editTiming);
         LinearLayout mode=card("休息模式");
         modes=choices(mode,new String[]{"温和提醒","强制休息"},i->a.setMode(i==1));
         hint=text("",14,a.muted,false);
@@ -242,11 +295,13 @@ final class PreferencesPage extends Dialog {
             upload.setText(state(ReportJob.enabled(a)));
             return;
         }
+        Cycle cycle=Bell.read(a);
+        timing.setText("专注 "+(cycle.nextWork/60000)+" · 休息 "+(cycle.nextRest/60000)+" 分钟");
         boolean force=prefs.getBoolean("strict",false);
         select(modes[0],!force);select(modes[1],force);
         boolean missing=force&&!a.strict();
         hint.setText(missing?"暂用温和提醒，点此允许悬浮窗 ›":
-            force?"到点全屏显示 5 分钟休息倒计时。":"到点发送通知，可以继续使用当前应用。");
+            force?"到点全屏显示休息倒计时。":"到点发送通知，可以继续使用当前应用。");
         hint.setTextColor(missing?0xff92500e:a.muted);
         hint.setMinHeight(missing?dp(48):0);
         hint.setOnClickListener(missing?v->a.setMode(true):null);

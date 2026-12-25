@@ -2,6 +2,19 @@ package cn.yuanwang.eye;
 class Cycle {
     static final int IDLE=0, WORK=1, PAUSED=2, DUE=3, REST=4;
     static final long PERIOD=20 * 60_000L, BREAK=5 * 60_000L;
+    static final int MAX_MINUTES=99;
+    long work=PERIOD, restMs=BREAK, nextWork=PERIOD, nextRest=BREAK;
+    private long previousRest=BREAK;
+    static int minutes(int value,int fallback){
+        return value>=1 && value<=MAX_MINUTES?value:fallback;
+    }
+    void configure(int focus,int pause){
+        nextWork=minutes(focus,20)*60000L;
+        nextRest=minutes(pause,5)*60000L;
+        if(state==IDLE)applyDurations();
+    }
+    void applyDurations(){work=nextWork;restMs=nextRest;}
+    boolean pending(){return work!=nextWork || restMs!=nextRest;}
     static String countdown(long ms) {
         long sec=(ms+999)/1000;
         return String.format(java.util.Locale.ROOT,"%02d:%02d",sec/60,sec%60);
@@ -24,7 +37,7 @@ class Cycle {
     }
     static final long ROUND=PERIOD+BREAK;
     static long clockMinute(long wall,long now,long due){
-        if(due-now<15000 || due-now>ROUND)return 0;
+        if(due-now<15000 || due-now>2L*MAX_MINUTES*60000)return 0;
         return ((wall+(due-now)+59999)/60000)*60000;
     }
     static boolean sameRequest(long due,int boot,long requested,int savedBoot){
@@ -38,12 +51,12 @@ class Cycle {
         if(timely(now,previousEnd))return true;
         // The work alarm may have been suspended through the entire break.
         // Accept only that break's finish, never a reminder from an older round.
-        return state==WORK && previousEnd>0 && end-PERIOD==previousEnd+BREAK
-            && timely(now,end-PERIOD);
+        return state==WORK && previousEnd>0 && end-work==previousEnd+previousRest
+            && timely(now,end-work);
     }
     long restFinish(){
         if(held)return 0;
-        return state==WORK?end+BREAK:state==REST?end:0;
+        return state==WORK?end+restMs:state==REST?end:0;
     }
     long checkDue(boolean finish){
         if(finish)return restFinish();
@@ -64,16 +77,18 @@ class Cycle {
         if(state==DUE)rest(now);
         int completed=0;
         if(now>=end){
-            long firstFinish=state==REST?end:end+BREAK;
+            previousRest=restMs;
+            long firstFinish=state==REST?end:end+restMs;
             if(now<firstFinish){
                 state=REST;
                 end=firstFinish;
             }else{
-                long elapsed=now-firstFinish;
-                completed=(int)(elapsed/ROUND)+1;
-                long offset=elapsed%ROUND;
-                state=offset<PERIOD?WORK:REST;
-                end=now-offset+(state==WORK?PERIOD:ROUND);
+                applyDurations();
+                long elapsed=now-firstFinish,round=work+restMs;
+                completed=(int)(elapsed/round)+1;
+                long offset=elapsed%round;
+                state=offset<work?WORK:REST;
+                end=now-offset+(state==WORK?work:round);
             }
         }
         hold(now,call);
@@ -81,18 +96,20 @@ class Cycle {
     }
     int completedToday(int completed,long now,long sinceMidnight){
         if(completed==0)return 0;
-        long lastFinish=end-(state==WORK?PERIOD:ROUND);
+        long round=work+restMs;
+        long lastFinish=end-(state==WORK?work:round);
         long span=sinceMidnight-(now-lastFinish);
-        return span<0?0:Math.min(completed,1+(int)(span/ROUND));
+        return span<0?0:Math.min(completed,1+(int)(span/round));
     }
     long end, left;
     void start(long now) {
-        held=false; end=now+(state==PAUSED?left:PERIOD);
+        if(state!=PAUSED)applyDurations();
+        held=false; end=now+(state==PAUSED?left:work);
         state=WORK;
     }
     void pause(long now) { left=Math.max(1,remaining(now)); held=false; state=PAUSED; }
-    void rest(long now) { held=false; state=REST; end=now+BREAK; }
+    void rest(long now) { held=false; state=REST; end=now+restMs; }
     long remaining(long now) {
-        return state==IDLE?PERIOD:(held||state==PAUSED)?left:state==DUE?0:Math.max(0,end-now);
+        return state==IDLE?work:(held||state==PAUSED)?left:state==DUE?0:Math.max(0,end-now);
     }
 }

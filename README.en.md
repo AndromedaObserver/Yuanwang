@@ -4,19 +4,21 @@
 
 [中文说明](README.md) · Android 8.0 or later · Chinese interface
 
-**Every 20 minutes, take a 5-minute break and look at something about 20 feet (6 metres) away.** Starting with 1.5.1.5, both timers continue in the background and while the screen is off or locked. Read for 12 minutes and lock your phone for 10 minutes, and you will have 3 minutes left in the break when you unlock.
+**By default, every 20 minutes, take a 5-minute break and look at something about 20 feet (6 metres) away.** Starting with 1.5.1.5, both timers continue in the background and while the screen is off or locked. Read for 12 minutes and lock your phone for 10 minutes, and you will have 3 minutes left in the break when you unlock.
+
+From 1.5.1.20, open **设置 → 计时时长** (Settings → Timer durations). Enter 1–99 whole minutes each for focus and rest, then tap **保存** (Save). To restore 20 and 5 minutes, tap **恢复默认** and save. During a running or paused cycle, changes apply after the current break finishes. Existing clock alarms are unchanged. To switch immediately, end the cycle, cancel any old alarms in the phone clock and start again.
 
 ## Get started
 
 1. Open **Releases** in this repository and download [**Yuanwang.apk**](https://github.com/AndromedaObserver/Yuanwang/releases/latest/download/Yuanwang.apk) from the latest stable release under **Assets**. Install it over an earlier version to keep your settings.
 2. Allow notifications and tap **开始护眼** (Start). A persistent notification shows the remaining time while the timer runs in the background.
-3. To try a break immediately, tap **立即远眺 5 分钟**. The next cycle starts automatically after the countdown.
+3. To try a break immediately, tap **立即远眺**. The next cycle starts automatically after the countdown.
 4. Tap **设置** (Settings) in the top right to choose a break mode, adjust sound and vibration or check for updates. Open **高级设置** (Advanced) for notifications, screen-off compatibility and diagnostics.
 
 | Mode | What happens | Permission |
 | --- | --- | --- |
 | 温和提醒 · Gentle (default) | A notification appears without blocking your current app. | Notifications |
-| 强制休息 · Strict | A full-screen countdown covers ordinary apps for 5 minutes. | Display over other apps. Without it, Yuanwang falls back to notifications. |
+| 强制休息 · Strict | A full-screen countdown covers ordinary apps for the configured break. | Display over other apps. Without it, Yuanwang falls back to notifications. |
 
 From 1.5.1.6, sound and vibration settings also apply while locked. On unlock, the timer catches up using elapsed time and counts breaks completed today. Calls pause the timer until they end. Call detection uses Android audio mode and may miss some voice apps. After a reboot, a previously active timer starts a fresh cycle. A paused or stopped timer stays inactive. If reminders stop, check your device’s auto-start and battery settings.
 
@@ -32,7 +34,7 @@ From 1.5.1.12, **设置 → 高级设置 → 熄屏兼容模式** is on by defau
 
 From 1.5.1.16, realme users with an active timer may be prompted once to allow an exemption from battery optimization. You can also use **设置 → 高级设置 → 熄屏兼容模式 → 允许后台**. Confirm in Android and check the status on return. If alerts are still late, allow background activity in the app battery settings and try the two-minute test under **锁屏测试与提醒记录**. Exemption may increase battery use and cannot guarantee delivery.
 
-From 1.5.1.17, Yuanwang schedules a separate break-end alarm in advance when exact alarms are allowed. Under **设置 → 高级设置 → 系统时钟备用提醒**, optionally request a five-minute timer from a compatible clock app when tapping **立即远眺**. This is off by default and does not run for automatic cycles or silent mode. Both alerts may sound. The external timer continues during calls, pauses and early stops. Dismiss or cancel it in the clock app.
+From 1.5.1.17, Yuanwang schedules a separate break-end alarm in advance when exact alarms are allowed. Under **设置 → 高级设置 → 系统时钟备用提醒**, optionally request a timer matching the break duration from a compatible clock app when tapping **立即远眺**. This is off by default and does not run for automatic cycles or silent mode. Both alerts may sound. The external timer continues during calls, pauses and early stops. Dismiss or cancel it in the clock app.
 
 From 1.5.1.18, alarms can reach the timer service directly at both ends of an automatic break. Android background jobs also check both deadlines automatically. Duplicate alerts are ignored. Alerts over 15 seconds late only advance the timer. Android can delay both alarms and jobs. Diagnostics record when Yuanwang becomes visible or hidden and when timer callbacks run late, without identifying other apps.
 

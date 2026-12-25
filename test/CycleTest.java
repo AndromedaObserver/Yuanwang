@@ -1,6 +1,37 @@
 package cn.yuanwang.eye;
 public class CycleTest {
  public static void main(String[] args){
+  assert Cycle.minutes(-1,20)==20 && Cycle.minutes(0,5)==5 && Cycle.minutes(100,5)==5;
+  for(int w:new int[]{1,20,45,99})for(int r:new int[]{1,5,15,99}){
+    long work=w*60000L,rest=r*60000L,round=work+rest;
+    Cycle t=new Cycle();
+    t.configure(w,r);
+    assert t.remaining(0)==work && !t.pending();
+    t.rest(0);
+    assert t.remaining(0)==rest && t.tick(rest,false)==1 && t.remaining(rest)==work;
+    t.start(100);
+    assert t.checkDue(false)==100+work && t.checkDue(true)==100+round;
+    assert Cycle.clockMinute(60000,100,t.checkDue(true))==60000+round;
+    t.pause(1100);
+    t.configure(30,7);
+    assert t.pending() && t.remaining(1500)==work-1000;
+    t.start(2100);
+    assert t.restFinish()==1100+round;
+    long boundary=t.end;
+    assert t.tick(boundary,false)==0 && t.remaining(boundary)==rest;
+    t.configure(10,2);
+    assert t.tick(boundary+rest,false)==1 && !t.pending();
+    assert t.remaining(boundary+rest)==600000 && t.restFinish()==boundary+rest+720000;
+    t.configure(2,1);
+    long finish=t.restFinish(),before=t.end;
+    assert t.tick(finish+5000,false)==1 && t.alertDue(finish+5000,before);
+    assert t.remaining(finish+5000)==115000;
+    t.configure(3,2);
+    long late=t.restFinish()+3*300000+185000;
+    int nCompleted=t.tick(late,false);
+    assert nCompleted==4 && t.state==Cycle.REST && t.remaining(late)==115000;
+    assert t.completedToday(nCompleted,late,485000)==2;
+  }
   long wall=23*3600000L+45*60000L+12345,base=10000L,day=86400000L;
   Cycle plan=new Cycle();
   plan.start(base);

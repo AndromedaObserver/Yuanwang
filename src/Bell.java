@@ -17,6 +17,9 @@ public class Bell extends BroadcastReceiver {
         SharedPreferences p=prefs(c);
         Cycle x=new Cycle();
         x.state=p.getInt("state",0);
+        x.work=Cycle.minutes(p.getInt("activeWork",20),20)*60000L;
+        x.restMs=Cycle.minutes(p.getInt("activeRest",5),5)*60000L;
+        x.configure(p.getInt("workMinutes",20),p.getInt("restMinutes",5));
         x.end=p.getLong("end",0);
         x.left=p.getLong("left",0);
         x.held=p.getBoolean("held",false);
@@ -26,7 +29,9 @@ public class Bell extends BroadcastReceiver {
         return x;
     }
     static void save(Context c,Cycle x){
+        if(x.state==Cycle.IDLE)x.applyDurations();
         prefs(c).edit().putInt("state",x.state).putLong("end",x.end).putLong("left",x.left)
+            .putInt("activeWork",(int)(x.work/60000)).putInt("activeRest",(int)(x.restMs/60000))
             .putBoolean("held",x.held).putInt("boot",boot(c)).apply();
     }
     static final String BOUNDARY="cn.yuanwang.eye.BOUNDARY";
@@ -160,7 +165,7 @@ public class Bell extends BroadcastReceiver {
         else if(!wasHeld && oldEnd<=now){
             if(x.alertDue(now,oldEnd)){
                 boolean finish=x.state==Cycle.WORK;
-                long due=x.end-(finish?Cycle.PERIOD:Cycle.BREAK);
+                long due=x.end-(finish?x.work:x.restMs);
                 if(SystemClockAlarms.enabled(c) && SystemClockAlarms.requested(c,finish,due))
                     Alarm.record(c,"本次已请求系统时钟，远望不重复响铃");
                 else Alarm.play(c,false);
