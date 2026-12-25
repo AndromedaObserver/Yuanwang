@@ -12,6 +12,14 @@ public class CycleTest {
   builtIn.add("second");available.add("second");
   assert ClockChoice.pick("",null,builtIn,available)==null;
   assert "second".equals(ClockChoice.pick("","second",builtIn,available));
+  java.util.Set<String> lists=new java.util.HashSet<>();
+  lists.add("other");
+  assert ClockChoice.preferred(null,builtIn,lists)==null;
+  lists.add("clock");
+  assert "clock".equals(ClockChoice.preferred("other",builtIn,lists));
+  lists.add("second");
+  assert ClockChoice.preferred(null,builtIn,lists)==null;
+  assert "second".equals(ClockChoice.preferred("second",builtIn,lists));
   for(int minutes:new int[]{1,5}){
     Cycle delayed=new Cycle();
     delayed.configure(20,minutes);

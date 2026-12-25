@@ -15,6 +15,7 @@ import static cn.yuanwang.eye.Cycle.*;
 
 public class Main extends Activity {
     Cycle x;
+    boolean clockPrompted;
     TextView count,status,time,primary,other,summary;
     Dial dial;
     Update update;

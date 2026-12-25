@@ -43,34 +43,58 @@ final class SystemClockAlarms {
         Clocks(Context c){
             PackageManager pm=c.getPackageManager();
             Intent alarm=new Intent(AlarmClock.ACTION_SET_ALARM);
+            java.util.Set<String> lists=new java.util.HashSet<>();
+            for(ResolveInfo r:pm.queryIntentActivities(new Intent(AlarmClock.ACTION_SHOW_ALARMS),0)){
+                ActivityInfo a=r.activityInfo;
+                if(a!=null && a.enabled && a.exported)lists.add(a.packageName);
+            }
+            String chosen=Bell.prefs(c).getString(CHOICE,"");
+            ResolveInfo rDefault=pm.resolveActivity(alarm,PackageManager.MATCH_DEFAULT_ONLY);
+            ActivityInfo def=rDefault==null?null:rDefault.activityInfo;
             for(ResolveInfo r:pm.queryIntentActivities(alarm,PackageManager.MATCH_DEFAULT_ONLY)){
                 ActivityInfo a=r.activityInfo;
                 if(a==null || !a.exported || !a.enabled || "android".equals(a.packageName))continue;
-                String id=new ComponentName(a.packageName,a.name).flattenToString();
-                apps.put(id,a);
+                if(a.permission!=null && c.checkSelfPermission(a.permission)!=PackageManager.PERMISSION_GRANTED)continue;
+                String id=a.packageName;
+                // Preserve an explicit component from 1.5.1.21 while grouping aliases by app.
+                ActivityInfo old=apps.get(id);
+                if(old==null || (!component(old).equals(chosen) &&
+                    (component(a).equals(chosen) || (def!=null && component(a).equals(component(def))))))
+                    apps.put(id,a);
                 if((a.applicationInfo.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0)
                     system.add(id);
             }
-            ResolveInfo r=pm.resolveActivity(alarm,PackageManager.MATCH_DEFAULT_ONLY);
-            if(r!=null && r.activityInfo!=null)
-                preferred=new ComponentName(r.activityInfo.packageName,r.activityInfo.name).flattenToString();
+            preferred=ClockChoice.preferred(def==null?null:def.packageName,system,lists);
+        }
+        static String component(ActivityInfo a){
+            return new ComponentName(a.packageName,a.name).flattenToString();
+        }
+        String selection(Context c){
+            String saved=Bell.prefs(c).getString(CHOICE,"");
+            ComponentName old=ComponentName.unflattenFromString(saved);
+            return old==null?saved:old.getPackageName();
         }
     }
     static void choose(Activity c){
         Clocks clocks;
         try{clocks=new Clocks(c);}
         catch(RuntimeException e){failure(c,"无法读取时钟列表");return;}
+        choose(c,clocks,false);
+    }
+    static void choose(Activity c,Clocks clocks,boolean prompt){
+        if(c.isFinishing()||c.isDestroyed())return;
         java.util.List<String> ids=new java.util.ArrayList<>(clocks.apps.keySet());
-        ids.add(0,"");
+        if(!prompt)ids.add(0,"");
         String[] labels=new String[ids.size()];
-        labels[0]="自动选择系统时钟";
-        for(int i=1;i<labels.length;i++){
+        if(!prompt)labels[0]="自动选择系统时钟";
+        for(int i=prompt?0:1;i<labels.length;i++){
             ActivityInfo a=clocks.apps.get(ids.get(i));
-            labels[i]=a.loadLabel(c.getPackageManager())+"\n"+a.packageName;
+            labels[i]=a.applicationInfo.loadLabel(c.getPackageManager())+"\n"+a.packageName;
         }
-        android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(c).setTitle("选择时钟应用");
-        if(ids.size()==1)dialog.setTitle("未发现支持设置闹钟的应用");
-        dialog.setSingleChoiceItems(labels,ids.indexOf(Bell.prefs(c).getString(CHOICE,"")),(d,i)->{
+        android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(c)
+            .setTitle(prompt?"请选择手机自带的时钟，之后自动使用":"选择时钟应用");
+        if(clocks.apps.isEmpty())dialog.setTitle("未发现支持设置闹钟的应用");
+        dialog.setSingleChoiceItems(labels,ids.indexOf(clocks.selection(c)),(d,i)->{
             Bell.prefs(c).edit().putString(CHOICE,ids.get(i)).apply();
             d.dismiss();
             plan(c,Bell.read(c));
@@ -98,13 +122,18 @@ final class SystemClockAlarms {
         Clocks clocks;
         try{clocks=new Clocks(c);}
         catch(RuntimeException e){failure(c,"无法读取时钟列表");return;}
-        String choice=Bell.prefs(c).getString(CHOICE,"");
+        String choice=clocks.selection(c);
         String id=ClockChoice.pick(choice,clocks.preferred,clocks.system,clocks.apps.keySet());
+        Trace.log(c,"时钟候选="+clocks.apps.size()+" 内置="+clocks.system.size()+" 已选="+(id!=null)+" 手选="+!choice.isEmpty());
         if(id==null){
-            failure(c,!choice.isEmpty()?"所选时钟不可用":clocks.apps.isEmpty()?"未发现支持设置闹钟的应用":"请在系统闹钟模式中选择时钟应用");
+            if(c instanceof Main && visible && !((Main)c).clockPrompted && !clocks.apps.isEmpty()){
+                ((Main)c).clockPrompted=true;
+                choose((Main)c,clocks,true);
+                ReportJob.queue(c,false);
+            }else failure(c,!choice.isEmpty()?"所选时钟不可用":clocks.apps.isEmpty()?"未发现支持设置闹钟的应用":"请在系统闹钟模式中选择时钟应用");
             return;
         }
-        ComponentName target=ComponentName.unflattenFromString(id);
+        ComponentName target=new ComponentName(id,clocks.apps.get(id).name);
         boolean start=request(c,x,false,target);
         boolean end=request(c,x,true,target);
         ReportJob.queue(c,false);

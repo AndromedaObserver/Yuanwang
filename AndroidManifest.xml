@@ -1,5 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.yuanwang.eye" android:versionCode="30" android:versionName="1.5.1.21">
- <queries><intent><action android:name="android.intent.action.SET_ALARM"/></intent></queries>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.yuanwang.eye" android:versionCode="31" android:versionName="1.5.1.22">
+ <queries>
+  <intent><action android:name="android.intent.action.SET_ALARM"/></intent>
+  <intent><action android:name="android.intent.action.SHOW_ALARMS"/></intent>
+ </queries>
  <uses-permission android:name="com.android.alarm.permission.SET_ALARM"/>
  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
