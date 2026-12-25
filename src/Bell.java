@@ -37,18 +37,6 @@ public class Bell extends BroadcastReceiver {
     static final String BOUNDARY="cn.yuanwang.eye.BOUNDARY";
     static final String TEST="cn.yuanwang.eye.TEST";
     static final String FINISH="cn.yuanwang.eye.FINISH";
-    static void protectTest(Context c,long due){
-        PowerManager.WakeLock lock=c.getSystemService(PowerManager.class)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:shortTest");
-        lock.setReferenceCounted(false);
-        long timeout=Math.max(1,due-SystemClock.elapsedRealtime())+6000;
-        try{lock.acquire(timeout);}catch(RuntimeException e){Trace.log(c,"测试保护不可用");return;}
-        new Handler(Looper.getMainLooper()).postDelayed(()->{
-            if(prefs(c).getLong("testDue",0)!=due)return;
-            try{c.startForegroundService(new Intent(c,Watch.class).setAction(TEST));}
-            catch(IllegalStateException e){Trace.log(c,"测试备用服务受限");}
-        },Math.max(1,due-SystemClock.elapsedRealtime()+200));
-    }
     static PendingIntent receiver(Context c,String action){
         return PendingIntent.getBroadcast(c,0,new Intent(c,Bell.class).setAction(action)
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),PendingIntent.FLAG_IMMUTABLE);
@@ -94,48 +82,30 @@ public class Bell extends BroadcastReceiver {
     static void schedule(Context c,Cycle x){
         Check.plan(c,x,false);
         Check.plan(c,x,true);
-        AlarmManager am=c.getSystemService(AlarmManager.class);
-        PendingIntent fire=receiver(c,BOUNDARY);
-        PendingIntent finish=serviceAlarm(c,FINISH);
-        long due=x.restFinish();
-        if(due>0 && exact(c)){
-            long wall=System.currentTimeMillis()+Math.max(1,due-SystemClock.elapsedRealtime());
-            try{
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,openTimer(c)),finish);
-                Trace.log(c,"已设独立休息结束闹钟 剩余ms="+(due-SystemClock.elapsedRealtime()));
-            }catch(SecurityException e){am.cancel(finish);Trace.log(c,"独立结束闹钟被拒");}
-        }else am.cancel(finish);
-        if(!x.running()||x.held){am.cancel(fire);am.cancel(serviceAlarm(c,BOUNDARY));return;}
-        if(scheduleExact(c,BOUNDARY,x.end,x.state==Cycle.WORK))return;
-        am.cancel(serviceAlarm(c,BOUNDARY));
-        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.end,fire);
-        Trace.log(c,"非精确定时 剩余ms="+(x.end-SystemClock.elapsedRealtime()));
+        arm(c,BOUNDARY,x.checkDue(false));
+        arm(c,FINISH,x.checkDue(true));
     }
-    static PendingIntent serviceAlarm(Context c,String action){
-        return PendingIntent.getForegroundService(c,0,new Intent(c,Watch.class).setAction(action),
-            PendingIntent.FLAG_IMMUTABLE);
+    static void arm(Context c,String action,long due){
+        AlarmManager am=c.getSystemService(AlarmManager.class);
+        if(due<=0){am.cancel(receiver(c,action));return;}
+        if(scheduleExact(c,action,due))return;
+        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,due,receiver(c,action));
+        Trace.log(c,"非精确定时 剩余ms="+(due-SystemClock.elapsedRealtime()));
     }
     static PendingIntent openTimer(Context c){
         return PendingIntent.getActivity(c,1,new Intent(c,Main.class)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
     }
     static boolean scheduleExact(Context c,String action,long end){
-        return scheduleExact(c,action,end,false);
-    }
-    static boolean scheduleExact(Context c,String action,long end,boolean direct){
         if(!exact(c)){Trace.log(c,"无精确定时权限");return false;}
-        PendingIntent open=openTimer(c);
-        long wall=System.currentTimeMillis()+Math.max(1,end-SystemClock.elapsedRealtime());
+        long delay=end-SystemClock.elapsedRealtime();
         try{
             AlarmManager am=c.getSystemService(AlarmManager.class);
-            PendingIntent broadcast=receiver(c,action), service=serviceAlarm(c,action);
-            // At break start, deliver directly to Watch. FINISH already targets Watch at break end.
-            am.setAlarmClock(new AlarmManager.AlarmClockInfo(wall,open),direct?service:broadcast);
-            Trace.log(c,(TEST.equals(action)?"测试":"计时")+" 已设闹钟 剩余ms="+(end-SystemClock.elapsedRealtime()));
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(
+                System.currentTimeMillis()+Math.max(1,delay),openTimer(c)),receiver(c,action));
             if(TEST.equals(action))prefs(c).edit().putLong("testDue",end).apply();
-            // A different clock and delivery path cover a missed broadcast.
-            try{am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                end+4000,direct?broadcast:service);}catch(SecurityException ignored){Trace.log(c,"备用定时被拒");}
+            Trace.log(c,(TEST.equals(action)?"测试":FINISH.equals(action)?"休息结束":"开始休息")
+                +" 已设闹钟 剩余ms="+delay);
             return true;
         }catch(SecurityException denied){Trace.log(c,"闹钟调度被拒");return false;}
     }
@@ -160,7 +130,6 @@ public class Bell extends BroadcastReceiver {
             if(today>0)p.edit().putInt(day,p.getInt(day,0)+today).apply();
         }
         save(c,x);
-        schedule(c,x);
         if(x.held)Alarm.stop();
         else if(!wasHeld && oldEnd<=now){
             if(x.alertDue(now,oldEnd)){
@@ -168,38 +137,48 @@ public class Bell extends BroadcastReceiver {
                 long due=x.end-(finish?x.work:x.restMs);
                 if(SystemClockAlarms.enabled(c) && SystemClockAlarms.requested(c,finish,due))
                     Alarm.record(c,"本次已请求系统时钟，远望不重复响铃");
-                else Alarm.play(c,false);
+                else RingService.dispatch(c,due,x.end,false);
             }
             else Alarm.record(c,"系统延迟 "+((now-oldEnd)/1000)+" 秒，已校正计时，不补响");
         }
+        schedule(c,x);
         if(x.held)SystemClockAlarms.warn(c);
         else SystemClockAlarms.plan(c,x);
         return true;
     }
     static void sync(Context c,Cycle x){
         schedule(c,x);
+        updateWatch(c,x);
+    }
+    static void updateWatch(Context c,Cycle x){
         Intent i=new Intent(c,Watch.class);
         if(x.running())c.startForegroundService(i);
         else c.stopService(i);
     }
     public void onReceive(Context c,Intent i){
-        long due=TEST.equals(i.getAction())?prefs(c).getLong("testDue",0):read(c).end;
-        if(TEST.equals(i.getAction())||BOUNDARY.equals(i.getAction()))
-            Trace.log(c,(TEST.equals(i.getAction())?"测试":"计时")+" 广播 距到期ms="+(due==0?"无":SystemClock.elapsedRealtime()-due));
-        else Trace.log(c,"系统变更，恢复调度");
-        if(TEST.equals(i.getAction())){
-            if(prefs(c).getLong("testDue",0)==0)return;
-            PowerManager.WakeLock bridge=c.getSystemService(PowerManager.class)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Yuanwang:testDelivery");
-            bridge.acquire(6000);
-            try{c.startForegroundService(new Intent(c,Watch.class).setAction(TEST));}
-            catch(IllegalStateException denied){Alarm.record(c,"系统阻止启动测试服务");}
+        String action=i.getAction();
+        long now=SystemClock.elapsedRealtime();
+        if(TEST.equals(action)){
+            long due=prefs(c).getLong("testDue",0);
+            if(due<=0 || now<due)return;
+            prefs(c).edit().remove("testDue").apply();
+            Trace.log(c,"测试广播 延迟ms="+(now-due));
+            RingService.dispatch(c,due,0,true);
             return;
         }
+        if(Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)){
+            // Cancel foreground-service PendingIntents left by releases through 1.5.1.20.
+            for(String old:new String[]{BOUNDARY,FINISH,TEST}){
+                PendingIntent legacy=PendingIntent.getForegroundService(c,0,new Intent(c,Watch.class)
+                    .setAction(old),PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE);
+                if(legacy!=null)c.getSystemService(AlarmManager.class).cancel(legacy);
+            }
+        }
+        Trace.log(c,BOUNDARY.equals(action)?"休息开始广播":FINISH.equals(action)?"休息结束广播":"系统变更，恢复调度");
         Cycle x=read(c);
         if(!x.running())return;
         save(c,x);
-        advance(c,x,SystemClock.elapsedRealtime());
-        try{sync(c,x);}catch(IllegalStateException e){Trace.log(c,"服务重启被拒");}
+        if(!advance(c,x,SystemClock.elapsedRealtime()))schedule(c,x);
+        try{updateWatch(c,x);}catch(IllegalStateException e){Trace.log(c,"服务重启被拒");}
     }
 }

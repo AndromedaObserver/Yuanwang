@@ -16,6 +16,8 @@ final class Alarm {
     private static AudioFocusRequest focus;
     private static AudioManager audio;
     private static ToneGenerator backup;
+    private static Runnable completion;
+    static boolean ringing(){return completion!=null;}
     static void record(Context c,String result){
         Trace.log(c,result);
         ReportJob.queue(c,false);
@@ -95,6 +97,9 @@ final class Alarm {
             try{vibrator.cancel();}catch(RuntimeException ignored){}
             vibrator=null;
         }
+        Runnable done=completion;
+        completion=null;
+        if(done!=null)done.run();
     }
     private static boolean allowed(Context c){
         return c.getSystemService(AudioManager.class).getMode()==AudioManager.MODE_NORMAL;
@@ -103,15 +108,17 @@ final class Alarm {
         if(!allowed(c)||SystemClock.elapsedRealtime()>=expires){stop();return;}
         timer.postDelayed(()->guard(c),200);
     }
-    static void play(Context context,boolean preview){
-        play(context,preview,false);
+    static void preview(Context context){
+        if(!ringing())play(context,true,false,null);
     }
-    static void play(Context context,boolean preview,boolean test){
+    static void play(Context context,boolean preview,boolean test,Runnable done){
         Context c=context.getApplicationContext();
         stop();
+        completion=done;
         if(!allowed(c)){
             if(preview)Toast.makeText(c,"通话时暂停提醒",0).show();
             else record(c,"通话中，未响铃");
+            stop();
             return;
         }
         SharedPreferences p=Bell.prefs(c);

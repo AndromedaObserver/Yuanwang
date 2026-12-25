@@ -1,6 +1,35 @@
 package cn.yuanwang.eye;
 public class CycleTest {
  public static void main(String[] args){
+  java.util.Set<String> builtIn=new java.util.HashSet<>(),available=new java.util.HashSet<>();
+  assert ClockChoice.pick("",null,builtIn,available)==null;
+  available.add("other");
+  assert ClockChoice.pick("","other",builtIn,available)==null;
+  assert "other".equals(ClockChoice.pick("other",null,builtIn,available));
+  builtIn.add("clock");available.add("clock");
+  assert "clock".equals(ClockChoice.pick("","other",builtIn,available));
+  assert ClockChoice.pick("removed","clock",builtIn,available)==null;
+  builtIn.add("second");available.add("second");
+  assert ClockChoice.pick("",null,builtIn,available)==null;
+  assert "second".equals(ClockChoice.pick("","second",builtIn,available));
+  for(int minutes:new int[]{1,5}){
+    Cycle delayed=new Cycle();
+    delayed.configure(20,minutes);
+    delayed.start(100);
+    long boundary=delayed.end,arrival=boundary+48051;
+    delayed.tick(arrival,false);
+    long end=delayed.end;
+    assert delayed.alertDue(arrival,boundary)==(minutes==5);
+    assert delayed.playable(arrival,boundary,end)==(minutes==5);
+    assert !delayed.playable(arrival,boundary,end+1);
+    assert !delayed.playable(boundary+60001,boundary,end);
+    delayed.hold(arrival,true);
+    assert !delayed.playable(arrival,boundary,end);
+    delayed.hold(arrival,false);
+    delayed.tick(boundary+465000,false);
+    assert !delayed.alertDue(boundary+465000,boundary);
+    assert !delayed.playable(boundary+465000,boundary,end);
+  }
   assert Cycle.minutes(-1,20)==20 && Cycle.minutes(0,5)==5 && Cycle.minutes(100,5)==5;
   for(int w:new int[]{1,20,45,99})for(int r:new int[]{1,5,15,99}){
     long work=w*60000L,rest=r*60000L,round=work+rest;
@@ -75,13 +104,13 @@ public class CycleTest {
     t.pause(finish+8000);
     assert t.checkDue(false)==0 && t.checkDue(true)==0;
   }
-  for(long lag:new long[]{0,1,15000,15001,258722}){
+  for(long lag:new long[]{0,1,15000,15001,48051,60000,60001,258722}){
     Cycle timer=new Cycle();
     timer.start(100);
     long startDue=timer.end,finish=timer.restFinish();
     assert finish==100+Cycle.ROUND;
     assert timer.tick(finish+lag,false)==1;
-    assert timer.alertDue(finish+lag,startDue)==(lag<=15000);
+    assert timer.alertDue(finish+lag,startDue)==(lag<=60000);
     assert timer.tick(finish+lag,false)==0;
     assert !timer.alertDue(finish+lag,timer.end);
     timer.rest(100);
@@ -168,16 +197,16 @@ public class CycleTest {
     assert x.tick(Cycle.ROUND+delay,false)==1 && x.changedPhase(before);
     assert x.tick(Cycle.ROUND+delay,false)==0 && !x.changedPhase(Cycle.WORK);
   }
-  for(long late:new long[]{0,4000,15000,15001,60000,299999}){
+  for(long late:new long[]{0,4000,15000,15001,48051,60000,60001,299999}){
     x=new Cycle();x.start(0);
     long due=x.end,now=due+late;
     x.tick(now,false);
-    assert x.alertDue(now,due)==(late<=15000);
+    assert x.alertDue(now,due)==(late<=60000);
     assert !x.alertDue(now,x.end);
     assert x.state==Cycle.REST && x.remaining(now)==Cycle.BREAK-late;
     due=x.end;now=due+late;
     x.tick(now,false);
-    assert x.alertDue(now,due)==(late<=15000);
+    assert x.alertDue(now,due)==(late<=60000);
   }
   x=new Cycle();x.start(0);
   long due=x.end,now=Cycle.ROUND*10+100000;

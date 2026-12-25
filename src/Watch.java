@@ -99,39 +99,10 @@ public class Watch extends Service {
         unregister=()->audio.removeOnModeChangedListener(listener);
     }
     public int onStartCommand(Intent intent,int flags,int id){
-        String action=intent==null?null:intent.getAction();
-        Trace.log(this,Bell.FINISH.equals(action)?"独立休息结束闹钟触发":
-            Bell.TEST.equals(action)?"服务收到测试":Bell.BOUNDARY.equals(action)?"计时服务闹钟触发":"服务恢复计时");
-        if(Bell.TEST.equals(action)){
-            long due=Bell.prefs(this).getLong("testDue",0);
-            long now=SystemClock.elapsedRealtime();
-            if(due!=0)Trace.log(this,"测试服务延迟ms="+(now-due));
-            if(due==0||now<due){refresh();return START_NOT_STICKY;}
-            Bell.prefs(this).edit().remove("testDue").apply();
-            getSystemService(AlarmManager.class).cancel(Bell.serviceAlarm(this,Bell.TEST));
-            getSystemService(AlarmManager.class).cancel(Bell.receiver(this,Bell.TEST));
-            Cycle current=Bell.read(this);
-            if(!Cycle.timely(now,due))
-                Alarm.record(this,"测试延迟 "+((now-due)/1000)+" 秒，已跳过");
-            else if(!current.running()||current.end-now>16000)
-                Alarm.play(this,false,true);
-            else Alarm.record(this,"临近正式提醒，跳过测试");
-            if(!current.running()){
-                testUntil=SystemClock.elapsedRealtime()+16000;
-                nm.notify(2,message(Bell.TRACK,"远望","锁屏提醒测试",0).build());
-                h.postDelayed(pulse,16000);
-                return START_NOT_STICKY;
-            }
-        }
-        if(Bell.BOUNDARY.equals(action)){
-            Cycle current=Bell.read(this);
-            if(current.running()&&!current.held&&current.end>SystemClock.elapsedRealtime())
-                Bell.schedule(this,current);
-        }
+        Trace.log(this,"服务恢复计时");
         refresh();
         return START_STICKY;
     }
-    long testUntil;
     Notification.Builder message(String channel,String title,String text,long ms){
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,Main.class)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
@@ -150,12 +121,9 @@ public class Watch extends Service {
         Cycle x=Bell.read(this);
         if(!x.running()){
             releaseProtection();
-            long delay=testUntil-SystemClock.elapsedRealtime();
-            if(delay>0)h.postDelayed(pulse,delay);
-            else stopSelf();
+            stopSelf();
             return;
         }
-        testUntil=0;
         long now=SystemClock.elapsedRealtime();
         boolean awake=getSystemService(PowerManager.class).isInteractive()
             && !getSystemService(KeyguardManager.class).isKeyguardLocked();
@@ -225,7 +193,6 @@ public class Watch extends Service {
     public void onDestroy(){
         releaseProtection();
         Trace.log(this,"服务销毁");
-        Alarm.stop();
         unregisterReceiver(screen);
         if(unregister!=null)unregister.run();
         h.removeCallbacksAndMessages(null);

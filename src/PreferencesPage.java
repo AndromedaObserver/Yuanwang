@@ -224,7 +224,7 @@ final class PreferencesPage extends Dialog {
         preview=text("▶  试听",14,a.green,true);
         preview.setGravity(Gravity.CENTER);
         preview.setMinHeight(dp(48));preview.setMinWidth(dp(72));
-        action(preview,()->Alarm.play(a,true));
+        action(preview,()->Alarm.preview(a));
         top.addView(preview);
         systemAlarms=link(sound,"系统闹钟模式",a::systemAlarmSettings);
         tone=link(sound,"闹钟铃声",this::chooseTone);

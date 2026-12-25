@@ -80,10 +80,12 @@ public class Main extends Activity {
         other.setOnClickListener(v->{
             x=Bell.read(this);
             boolean immediate=x.state==IDLE;
-            if(immediate){x.rest(SystemClock.elapsedRealtime());if(!SystemClockAlarms.enabled(this))Alarm.play(this,false);}
+            if(immediate)x.rest(SystemClock.elapsedRealtime());
             else if(x.state==DUE)x.start(SystemClock.elapsedRealtime());
             else {x.state=IDLE;x.held=false;}
             save();
+            if(immediate&&!SystemClockAlarms.enabled(this))
+                RingService.dispatch(this,x.end-x.restMs,x.end,false);
             if(immediate&&!SystemClockAlarms.enabled(this)&&Bell.prefs(this).getBoolean("clockBackup",false)
                 &&x.state==REST&&!x.held&&!"off".equals(Bell.prefs(this).getString("tone",""))){
                 try{
@@ -142,6 +144,10 @@ public class Main extends Activity {
                 if(on)SystemClockAlarms.clear(this);
                 else SystemClockAlarms.plan(this,Bell.read(this));
             }).setNegativeButton("返回",null);
+        android.widget.Button picker=new android.widget.Button(this);
+        picker.setText("选择时钟应用");
+        picker.setOnClickListener(v->SystemClockAlarms.choose(this));
+        dialog.setView(picker);
         if(limited)dialog.setNeutralButton("悬浮窗权限",(d,i)->overlaySettings());
         dialog.show();
     }
@@ -263,7 +269,6 @@ public class Main extends Activity {
         if(!Bell.exact(this)){exactSettings();return;}
         long due=SystemClock.elapsedRealtime()+seconds*1000L;
         if(Bell.scheduleExact(this,Bell.TEST,due)){
-            if(Watch.compatibility(this))Bell.protectTest(getApplicationContext(),due);
             Alarm.record(this,seconds+" 秒测试已安排，等待系统触发");
             Toast.makeText(this,"请熄屏或切到后台，"+seconds+" 秒后测试",1).show();
         }else Toast.makeText(this,"无法安排测试，请检查闹钟和提醒权限",1).show();
@@ -320,7 +325,7 @@ public class Main extends Activity {
     void save(){
         Bell.save(this,x);Bell.sync(this,x);paint();handler.removeCallbacks(clock);handler.post(clock);
         if(x.running())SystemClockAlarms.plan(this,x);
-        else SystemClockAlarms.warn(this);
+        else {Alarm.stop();SystemClockAlarms.warn(this);}
     }
     void paint(){
         int s=x.state;
@@ -342,7 +347,7 @@ public class Main extends Activity {
     Runnable clock=new Runnable(){public void run(){
         Cycle old=x;
         x=Bell.read(Main.this);
-        if(x.running()&&Bell.advance(Main.this,x,SystemClock.elapsedRealtime()))Bell.sync(Main.this,x);
+        if(x.running()&&Bell.advance(Main.this,x,SystemClock.elapsedRealtime()))Bell.updateWatch(Main.this,x);
         if(old.state!=x.state||old.held!=x.held||old.end!=x.end||old.work!=x.work||old.restMs!=x.restMs)paint();
         else refresh();
         if(x.running())handler.postDelayed(this,500);
@@ -361,9 +366,15 @@ public class Main extends Activity {
         super.onResume();
         checkPowerReturn();
         x=Bell.read(this);
-        if(x.running()){Bell.save(this,x);Bell.sync(this,x);}
+        boolean advanced=false;
+        if(x.running()){
+            Bell.save(this,x);
+            advanced=Bell.advance(this,x,SystemClock.elapsedRealtime());
+            if(!advanced)Bell.schedule(this,x);
+            Bell.updateWatch(this,x);
+        }
         paint();handler.removeCallbacks(clock);clock.run();
-        SystemClockAlarms.plan(this,x);
+        if(!advanced)SystemClockAlarms.plan(this,x);
         update.resume();
     }
     protected void onPause(){update.pause();Alarm.stopPreview();handler.removeCallbacks(clock);super.onPause();}

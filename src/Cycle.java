@@ -44,10 +44,14 @@ class Cycle {
         return due>0 && boot>=0 && boot==savedBoot && due==requested;
     }
     static boolean timely(long now,long due){
-        return due>0 && now>=due && now-due<=15000;
+        return due>0 && now>=due && now-due<=60000;
+    }
+    boolean playable(long now,long due,long phaseEnd){
+        return !held && (state==WORK || state==REST) && phaseEnd==end
+            && timely(now,due) && end-now>=15000;
     }
     boolean alertDue(long now,long previousEnd){
-        if(held || (state!=WORK && state!=REST))return false;
+        if(held || (state!=WORK && state!=REST) || end-now<15000)return false;
         if(timely(now,previousEnd))return true;
         // The work alarm may have been suspended through the entire break.
         // Accept only that break's finish, never a reminder from an older round.

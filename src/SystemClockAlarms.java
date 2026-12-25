@@ -35,21 +35,82 @@ final class SystemClockAlarms {
         warn(c);
         Bell.prefs(c).edit().remove(key(false)).remove(key(true)).apply();
     }
+    static final String CHOICE="clockActivity";
+    static final class Clocks {
+        final java.util.Map<String,ActivityInfo> apps=new java.util.LinkedHashMap<>();
+        final java.util.Set<String> system=new java.util.HashSet<>();
+        String preferred;
+        Clocks(Context c){
+            PackageManager pm=c.getPackageManager();
+            Intent alarm=new Intent(AlarmClock.ACTION_SET_ALARM);
+            for(ResolveInfo r:pm.queryIntentActivities(alarm,PackageManager.MATCH_DEFAULT_ONLY)){
+                ActivityInfo a=r.activityInfo;
+                if(a==null || !a.exported || !a.enabled || "android".equals(a.packageName))continue;
+                String id=new ComponentName(a.packageName,a.name).flattenToString();
+                apps.put(id,a);
+                if((a.applicationInfo.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0)
+                    system.add(id);
+            }
+            ResolveInfo r=pm.resolveActivity(alarm,PackageManager.MATCH_DEFAULT_ONLY);
+            if(r!=null && r.activityInfo!=null)
+                preferred=new ComponentName(r.activityInfo.packageName,r.activityInfo.name).flattenToString();
+        }
+    }
+    static void choose(Activity c){
+        Clocks clocks;
+        try{clocks=new Clocks(c);}
+        catch(RuntimeException e){failure(c,"无法读取时钟列表");return;}
+        java.util.List<String> ids=new java.util.ArrayList<>(clocks.apps.keySet());
+        ids.add(0,"");
+        String[] labels=new String[ids.size()];
+        labels[0]="自动选择系统时钟";
+        for(int i=1;i<labels.length;i++){
+            ActivityInfo a=clocks.apps.get(ids.get(i));
+            labels[i]=a.loadLabel(c.getPackageManager())+"\n"+a.packageName;
+        }
+        android.app.AlertDialog.Builder dialog=new android.app.AlertDialog.Builder(c).setTitle("选择时钟应用");
+        if(ids.size()==1)dialog.setTitle("未发现支持设置闹钟的应用");
+        dialog.setSingleChoiceItems(labels,ids.indexOf(Bell.prefs(c).getString(CHOICE,"")),(d,i)->{
+            Bell.prefs(c).edit().putString(CHOICE,ids.get(i)).apply();
+            d.dismiss();
+            plan(c,Bell.read(c));
+        }).setNegativeButton("返回",null).show();
+    }
+    static void failure(Context c,String reason){
+        Trace.log(c,reason+"，保留远望提醒");
+        ReportJob.queue(c,false);
+        if(visible)Toast.makeText(c,reason+"，改用远望提醒",Toast.LENGTH_SHORT).show();
+    }
     static void plan(Context c,Cycle x){
         if(!enabled(c)||silent(c)||x.held||!x.running())return;
+        long now=SystemClock.elapsedRealtime();
+        boolean needed=false;
+        for(boolean finish:new boolean[]{false,true}){
+            long due=x.checkDue(finish);
+            if(due-now>=15000 && !requested(c,finish,due))needed=true;
+        }
+        if(!needed)return;
         if(!visible && Build.VERSION.SDK_INT>=29 && !Settings.canDrawOverlays(c)){
-            Trace.log(c,"后台无法直接打开时钟，暂用远望提醒");
+            failure(c,"后台无法直接打开时钟");
             return;
         }
         if(!Trace.foregroundUser(c) || c.getSystemService(AudioManager.class).getMode()!=AudioManager.MODE_NORMAL)return;
-        boolean start=request(c,x,false);
-        boolean end=request(c,x,true);
-        if(start||end){
-            ReportJob.queue(c,false);
-            if(visible)Toast.makeText(c,"请在系统时钟核对"+status(c),Toast.LENGTH_LONG).show();
+        Clocks clocks;
+        try{clocks=new Clocks(c);}
+        catch(RuntimeException e){failure(c,"无法读取时钟列表");return;}
+        String choice=Bell.prefs(c).getString(CHOICE,"");
+        String id=ClockChoice.pick(choice,clocks.preferred,clocks.system,clocks.apps.keySet());
+        if(id==null){
+            failure(c,!choice.isEmpty()?"所选时钟不可用":clocks.apps.isEmpty()?"未发现支持设置闹钟的应用":"请在系统闹钟模式中选择时钟应用");
+            return;
         }
+        ComponentName target=ComponentName.unflattenFromString(id);
+        boolean start=request(c,x,false,target);
+        boolean end=request(c,x,true,target);
+        ReportJob.queue(c,false);
+        if(visible)Toast.makeText(c,(start||end)?"请在系统时钟核对"+status(c):"未能设置系统闹钟，改用远望提醒",Toast.LENGTH_LONG).show();
     }
-    static boolean request(Context c,Cycle x,boolean finish){
+    static boolean request(Context c,Cycle x,boolean finish,ComponentName target){
         long due=x.checkDue(finish);
         int boot=Bell.boot(c);
         if(due<=0 || boot<0 || requested(c,finish,due))return false;
@@ -66,20 +127,14 @@ final class SystemClockAlarms {
             .putExtra(AlarmClock.EXTRA_SKIP_UI,true);
         if(!(c instanceof Activity))i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try{
-            // Never send the schedule to an arbitrary third-party intent handler.
-            ResolveInfo clock=c.getPackageManager().resolveActivity(i,
-                PackageManager.MATCH_DEFAULT_ONLY|PackageManager.MATCH_SYSTEM_ONLY);
-            if(clock==null || clock.activityInfo==null || "android".equals(clock.activityInfo.packageName))
-                throw new ActivityNotFoundException();
-            i.setPackage(clock.activityInfo.packageName);
+            i.setComponent(target);
             c.startActivity(i);
             String k=key(finish);
             Bell.prefs(c).edit().putLong(k,due).putInt(k+"Boot",boot).putLong(k+"Wall",wall).apply();
             Trace.log(c,label+" 已向系统时钟发出请求 前台="+visible);
             return true;
         }catch(RuntimeException e){
-            Trace.log(c,label+" 系统时钟请求失败，保留远望提醒");
-            if(visible)Toast.makeText(c,label+"无法交给系统时钟，改用远望提醒",Toast.LENGTH_SHORT).show();
+            Trace.log(c,label+" 系统时钟请求失败 "+e.getClass().getSimpleName()+"，保留远望提醒");
             return false;
         }
     }
